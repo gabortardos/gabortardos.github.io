@@ -440,8 +440,16 @@ creator, multiple AI collaborators. Use tastefully if the owner likes it.
   ("a model that knows him better") — that edit touches ONE data block, never the
   component. Tests in system.test.ts guard completeness + manifesto markers —
   rewording the copy may require updating those `toContain` markers.
-- The ~28s intro doubles as load cover for the lazy orrery chunk (first visit fully
-  hidden). Historic "monoai-style ignition intro" references above are history.
+- The long intro doubles as load cover for the lazy orrery chunk (first visit
+  fully hidden). Historic "monoai-style ignition intro" references above are history.
+- **P4.4.1 owner tuning (same day):** crawl geometry matched to the film —
+  `rotateX(22deg)` → **45°**, `perspective:400px` → **300px**, plus
+  `[perspective-origin:50%_38%]` (vanishing point in the upper third — the
+  film's "recede to the back and up" signature), and speed halved (crawl 22s →
+  **44s**). All owner-taste constants: angle/perspective live in IntroCrawl's
+  phase-2 classes; speed = the `crawl` animation in tailwind.config + `CRAWL_MS`
+  (keep the two in sync). Retune by eye on request — likely next stops if 44s
+  feels too slow: 30–35s.
 
 ## Resume protocol for a new agent session
 

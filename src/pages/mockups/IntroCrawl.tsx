@@ -15,7 +15,7 @@ import { intro } from './orrery/system';
 const SEEN_KEY = 'gtrd-intro-v1'; // session-scoped replay guard
 const LINE_MS = 2600; // phase 0 — the blue line
 const TITLE_MS = 3600; // phase 1 — the title card
-const CRAWL_MS = 22000; // phase 2 — matches the `crawl` keyframe duration
+const CRAWL_MS = 44000; // phase 2 — matches the `crawl` keyframe duration (44s = half speed, owner tuning)
 
 function markSeen(): void {
   try {
@@ -153,8 +153,8 @@ export default function IntroCrawl({ onDone }: { onDone: () => void }) {
       {/* phase 2 — the crawl: a rotateX plane inside a perspective viewport,
           emerging from the dark band at the bottom */}
       {phase === 2 && (
-        <div className="absolute inset-0 overflow-hidden [perspective:400px]">
-          <div className="animate-crawl absolute inset-x-0 [transform:rotateX(22deg)] [transform-origin:50%_100%] will-change-transform">
+        <div className="absolute inset-0 overflow-hidden [perspective:300px] [perspective-origin:50%_38%]">
+          <div className="animate-crawl absolute inset-x-0 [transform:rotateX(45deg)] [transform-origin:50%_100%] will-change-transform">
             <div className="mx-auto w-[92%] max-w-2xl text-center font-display text-[1.3rem] font-semibold leading-relaxed text-[#ffd9a0] [text-align-last:center] sm:text-2xl">
               {intro.paragraphs.map((p, i) => (
                 <p key={i} className="mb-10">

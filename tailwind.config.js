@@ -12,7 +12,7 @@ export default {
       animation: {
         marquee: 'marquee 30s linear infinite',
         // P4.4: opening-crawl intro (see src/pages/mockups/IntroCrawl.tsx)
-        crawl: 'crawl 22s linear forwards',
+        crawl: 'crawl 44s linear forwards',
         'star-a': 'twinkle-a 3.4s ease-in-out infinite',
         'star-b': 'twinkle-b 5.6s ease-in-out infinite',
       },
@@ -22,8 +22,9 @@ export default {
           '100%': { transform: 'translateX(-50%)' },
         },
         // the classic technique: `top` travels 100% → -170% on an absolutely
-        // positioned plane that is rotateX-tilted inside a perspective viewport,
-        // so distant lines shrink into the vanishing point
+        // positioned plane that is rotateX(45°)-tilted inside a perspective
+        // viewport (vanishing point at 38% height), so distant lines shrink
+        // hard into the upper third — the film's "recede to the back and up"
         crawl: {
           '0%': { top: '100%' },
           '100%': { top: '-170%' },

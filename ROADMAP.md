@@ -300,6 +300,14 @@ stylized Mercury/Moon/Earth/Saturn/Europa set)
       better") in one place without touching the animation. 2 new tests guard the
       script (completeness + manifesto markers: passion/germany/finished/hobby/
       brainstorm/"not for you"). 14/14 tests.
+- [x] P4.4.1 Owner tuning pass (same day): crawl geometry matched to the film —
+      plane tilt 22° → **45°**, perspective 400 → **300px**, and the vanishing
+      point raised via `perspective-origin: 50% 38%` (distant lines now converge
+      hard into the upper third — the "recede to the back and up" signature the
+      owner flagged against the YouTube reference), and crawl speed HALVED
+      (22s → **44s**, `CRAWL_MS` kept in sync). These are owner-taste constants,
+      not physics: angle/perspective = IntroCrawl phase-2 classes, speed =
+      `crawl` animation + `CRAWL_MS` (must stay in sync). Gate green, 14/14.
 
 **Tie-ins to later milestones**
 - M2: project pages open as “landing views”; gallery filter as an orbit map.
@@ -344,4 +352,5 @@ stylized Mercury/Moon/Earth/Saturn/Europa set)
 | 2026-10-21 | M1 close: v4 folded into `/` (chooser + v1–v3 deleted, `/#/v4` redirect) + P4 orbit HUD — local gate + CI + live | ✅ green — 0 TS errors · 12/12 tests · build OK. Main bundle 336.6 → **323.4 kB** (v1–v3 + chooser left the graph; gzip 106.8 kB); orrery chunk content-identical 587.34 kB. Header “← variants” link removed with the chooser. Orbit HUD: nearest-section chip, last planet holds through footer, `sm:` and up only. |
 | 2026-10-21 | v4 P4.4 opening-crawl intro — local gate | ✅ green — 0 TS errors · 14/14 tests (2 new: crawl script completeness + manifesto honesty markers) · build OK. Main bundle 323.4 → **327.0 kB** (+3.6 kB: IntroCrawl component + keyframes + starfield CSS; gzip 108.0 kB); orrery chunk unchanged 587.3 kB lazy. Ignition overlay deleted; crawl copy consumed as data (`intro` in system.ts). CI + live verification logged after push. |
 | 2026-10-21 | v4 P4.4 CI deploy (run for `29151b9`) + live verification | ✅ green — workflow ✓ incl. Pages deploy; live (cache-busted) root 200 → `index-rnwfsZQI.js` (**327,367 B = exact local match**) carrying all crawl probes ("Not so long ago" · "workshop not so far away" · "Brainstorm Awakens" · "skip intro") with zero Ignition strings; orrery chunk live byte-exact 587,344 B. P4.4 fully live on `/`. |
+| 2026-10-21 | v4 P4.4.1 crawl tuning (45° tilt + half speed) — local gate | ✅ green — 0 TS errors · 14/14 tests · build OK. Main bundle 327,367 → **327,396 B** (+29 B: constants/classes only); orrery chunk same 587,344 B (hash-only change). Geometry: rotateX 22°→45°, perspective 400→300px, perspective-origin 50% 38% (film-style recede); speed 22s→44s with `CRAWL_MS` in sync. CI + live verification logged after push. |
 
