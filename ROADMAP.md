@@ -283,6 +283,23 @@ stylized Mercury/Moon/Earth/Saturn/Europa set)
       owner the same day: AI/tech = passion and hobby (own use, pilots, maybe
       business later) — NOT the career; the career anchor is the AI prompt
       evaluator role taken in Germany last year, written strong. 12/12 tests.
+- [x] P4.4 Opening-crawl intro (owner request, 2026-10-21): the "AI is my passion, not
+      my profession" manifesto IS the arrival moment. The 2.4s Ignition overlay is
+      replaced by a Star-Wars-style crawl — blue line ("Not so long ago, in a workshop
+      not so far away…") → outlined-gold title card ("Episode IV — The Brainstorm
+      Awakens" / GÁBOR'S CREATIONS) → three-paragraph crawl on the classic CSS-3D rig:
+      perspective viewport + rotateX(22°) plane (origin at its bottom edge) travelled
+      by `crawl` keyframes (top 100% → −170%, 22s linear) — no library. Starfield =
+      two repeatable radial-gradient dot layers in index.css (twinkle keyframes in
+      tailwind.config). Plays once per browser session (`gtrd-intro-v1` sessionStorage
+      guard), skippable at any moment (click/tap · Esc/Enter/Space · "skip intro" chip),
+      never under prefers-reduced-motion (straight to the hero). Same `onDone` contract
+      as Ignition → hero reveal, fly-to, HUD untouched; the ~28s intro also fully hides
+      the lazy orrery chunk load. Copy is DATA: `intro: IntroSpec` at the end of
+      system.ts — the owner can re-author it (e.g. with "a model that knows him
+      better") in one place without touching the animation. 2 new tests guard the
+      script (completeness + manifesto markers: passion/germany/finished/hobby/
+      brainstorm/"not for you"). 14/14 tests.
 
 **Tie-ins to later milestones**
 - M2: project pages open as “landing views”; gallery filter as an orbit map.
@@ -325,4 +342,5 @@ stylized Mercury/Moon/Earth/Saturn/Europa set)
 | 2026-10-21 | v4 P4.2 voice recalibration + label hiding — local gate + CI + live (`cfe5e26`) | ✅ green — 0 TS errors · 11/11 tests · build OK; residual-metaphor sweep clean; owner approved all 16 suggestions; live verified. Details in the P4.2 block above. |
 | 2026-10-21 | v4 P4.3 About micropage — local gate + CI + live (`24d53d7` + same-day content revision) | ✅ green — 0 TS errors · 12/12 tests (1 new: About completeness, real-Moon slot, no outbound links) · build OK (main +copy only; orrery chunk content-identical). Earth scenic→content promotion guarded by test. Details in the P4.3 block above. |
 | 2026-10-21 | M1 close: v4 folded into `/` (chooser + v1–v3 deleted, `/#/v4` redirect) + P4 orbit HUD — local gate + CI + live | ✅ green — 0 TS errors · 12/12 tests · build OK. Main bundle 336.6 → **323.4 kB** (v1–v3 + chooser left the graph; gzip 106.8 kB); orrery chunk content-identical 587.34 kB. Header “← variants” link removed with the chooser. Orbit HUD: nearest-section chip, last planet holds through footer, `sm:` and up only. |
+| 2026-10-21 | v4 P4.4 opening-crawl intro — local gate | ✅ green — 0 TS errors · 14/14 tests (2 new: crawl script completeness + manifesto honesty markers) · build OK. Main bundle 323.4 → **327.0 kB** (+3.6 kB: IntroCrawl component + keyframes + starfield CSS; gzip 108.0 kB); orrery chunk unchanged 587.3 kB lazy. Ignition overlay deleted; crawl copy consumed as data (`intro` in system.ts). CI + live verification logged after push. |
 

@@ -533,3 +533,34 @@ export const system = {
 
 /** the five content planets — sections, nav and marquee render only these */
 export const contentPlanets = system.planets.filter((p) => !p.scenic);
+
+// ---------------------------------------------------------------------------
+// P4.4 (owner request): the Star-Wars-style opening crawl — the arrival
+// experience on `/`. Copy lives here, data-only, so it can be re-authored
+// in one place (e.g. by "a model that knows the owner better") without
+// touching the animation in ./IntroCrawl.
+// ---------------------------------------------------------------------------
+export interface IntroSpec {
+  /** the small blue line that fades in before the title */
+  line: string;
+  /** the episode joke, small caps above the wordmark */
+  episode: string;
+  /** the title-card wordmark (rendered outlined + uppercase) */
+  title: string;
+  /** the crawl paragraphs, in scroll order */
+  paragraphs: string[];
+  /** the skip control label */
+  skip: string;
+}
+
+export const intro: IntroSpec = {
+  line: 'Not so long ago, in a workshop not so far away…',
+  episode: 'Episode IV — The Brainstorm Awakens',
+  title: 'Gábor’s Creations',
+  paragraphs: [
+    'It is a period of rapid change. Machines write, speak, compose and reason — and one man in Germany refuses to watch it happen from the shore. AI is his passion and his interest: loved, studied and navigated for the fun of it, because in a world moving this fast, the only way to stay on top is to keep learning where the change arrives — tech and AI.',
+    'Like the models he plays with, he updates every day, every week, every month. That is why nothing here is ever really “finished”: the moment a project works, something newer and more complex appears on the horizon, and off he goes. The unfinished state is not neglect — it is the living edge of curiosity.',
+    'Nobody pays for any of this. It is a hobby — a playground for learning, laughter and experiments, an ongoing brainstorm between a man and his machines. If you came hunting for a polished corporate portfolio and cannot accept half-built stars, this galaxy is not for you. But if you are curious: look around, ask anything — he loves to show, explain and talk. The sky is live. Welcome aboard.',
+  ],
+  skip: 'skip intro',
+};

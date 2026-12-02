@@ -421,6 +421,28 @@ creator, multiple AI collaborators. Use tastefully if the owner likes it.
   M1 residue: the GLM comet easter egg (optional, parked with OPEN DECISION 6)
   and the owner smoke test (subsumed by daily use — treat reports as bugs).
 
+### v4 P4.4 shipped (2026-10-21): the opening crawl
+- **The arrival experience is now a Star-Wars-style crawl** (`IntroCrawl.tsx`), not the
+  old 2.4s Ignition overlay (deleted). Content = the owner's manifesto ("AI is my
+  passion, not my profession…"). Phases: blue line → title card (outlined-gold
+  wordmark, Episode IV kicker) → 22s crawl → fade to the live sky → existing hero.
+- **Crawl technique:** pure CSS 3D — `[perspective:400px]` viewport + rotateX(22°)
+  plane (`[transform-origin:50%_100%]`) + `crawl` keyframes animating `top: 100% →
+  −170%` (22s linear, tailwind.config). Starfield = `.intro-stars-a/b` dot layers
+  (index.css) + `twinkle-a/b` keyframes. No library, no new deps.
+- **Replay/skip/reduced-motion:** once per browser session (sessionStorage
+  `gtrd-intro-v1`, read once at mount — replaying belongs to a reload); skip via
+  click/tap anywhere, Esc/Enter/Space, or the "skip intro" chip; reduced motion
+  renders nothing and fires `onDone` immediately. `onDone` is ref-guarded to fire
+  exactly once (timers vs. skip vs. fade-out completion all converge on it).
+- **Copy is data:** `intro: IntroSpec` (line/episode/title/paragraphs/skip) at the
+  END of system.ts. The owner explicitly plans to possibly re-author it later
+  ("a model that knows him better") — that edit touches ONE data block, never the
+  component. Tests in system.test.ts guard completeness + manifesto markers —
+  rewording the copy may require updating those `toContain` markers.
+- The ~28s intro doubles as load cover for the lazy orrery chunk (first visit fully
+  hidden). Historic "monoai-style ignition intro" references above are history.
+
 ## Resume protocol for a new agent session
 
 

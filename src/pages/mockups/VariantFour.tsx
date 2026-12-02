@@ -11,6 +11,8 @@ import { contentPlanets, system } from './orrery/system';
 import type { BodySpec, MoonDetail, MoonSpec } from './orrery/system';
 // P3.2 — type-only import (erased at build): `three` still never enters the main bundle
 import type { OrreryApi } from './orrery/scene';
+// P4.4: the opening-crawl arrival — replaced the old Ignition overlay
+import IntroCrawl from './IntroCrawl';
 
 const OrreryBackground = lazy(() => import('./orrery/OrreryBackground'));
 
@@ -54,57 +56,8 @@ function ScrollLit({ text, className }: { text: string; className?: string }) {
   );
 }
 
-const TITLE = 'GÁBOR’S CREATIONS';
-
-// Short welcome reveal (the monoai-style entrance): letters rise, then the whole
-// overlay fades and unmounts itself. Skipped entirely under reduced motion.
-function Ignition({ onDone }: { onDone: () => void }) {
-  useEffect(() => {
-    const t = window.setTimeout(onDone, 2400);
-    return () => window.clearTimeout(t);
-  }, [onDone]);
-  return (
-    <motion.div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#04060d]"
-      initial={{ opacity: 1 }}
-      animate={{ opacity: [1, 1, 0] }}
-      transition={{ duration: 2.3, times: [0, 0.75, 1], ease: 'easeInOut' }}
-      onAnimationComplete={onDone}
-    >
-      <motion.p
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.15, duration: 0.5 }}
-        className="font-mono text-[10px] uppercase tracking-[0.4em] text-[#7c86a5]"
-      >
-        portfolio · 2026
-      </motion.p>
-      <h1
-        aria-label={TITLE}
-        className="mt-4 font-display text-4xl font-bold tracking-tight text-[#eef1fb] sm:text-6xl"
-      >
-        {TITLE.split('').map((ch, i) => (
-          <motion.span
-            key={i}
-            aria-hidden
-            className="inline-block"
-            initial={{ opacity: 0, y: 26 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.25 + i * 0.03, duration: 0.55, ease: 'easeOut' }}
-          >
-            {ch === ' ' ? '\u00A0' : ch}
-          </motion.span>
-        ))}
-      </h1>
-      <motion.div
-        initial={{ scaleX: 0 }}
-        animate={{ scaleX: 1 }}
-        transition={{ delay: 0.4, duration: 1.2, ease: 'easeInOut' }}
-        className="mt-6 h-px w-44 origin-left bg-gradient-to-r from-transparent via-[#ffd9a0] to-transparent"
-      />
-    </motion.div>
-  );
-}
+// P4.4: the 2.4s Ignition entrance was replaced by the opening crawl —
+// see ./IntroCrawl (same onDone contract, copy lives in orrery/system.ts).
 
 function MoonCard({ moon, color, onOpen }: { moon: MoonSpec; color: string; onOpen: () => void }) {
   // P3.2: every card lands the camera on its moon and opens the micropage —
@@ -615,7 +568,7 @@ export default function VariantFour() {
           }}
         />
       </Suspense>
-      {!ignited && <Ignition onDone={() => setIgnited(true)} />}
+      {!ignited && <IntroCrawl onDone={() => setIgnited(true)} />}
 
       {/* Content floats above the live canvas; empty areas pass pointer events
           through to the 3D layer, text blocks opt back in. */}

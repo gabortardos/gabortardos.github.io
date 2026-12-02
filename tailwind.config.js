@@ -11,11 +11,30 @@ export default {
       },
       animation: {
         marquee: 'marquee 30s linear infinite',
+        // P4.4: opening-crawl intro (see src/pages/mockups/IntroCrawl.tsx)
+        crawl: 'crawl 22s linear forwards',
+        'star-a': 'twinkle-a 3.4s ease-in-out infinite',
+        'star-b': 'twinkle-b 5.6s ease-in-out infinite',
       },
       keyframes: {
         marquee: {
           '0%': { transform: 'translateX(0)' },
           '100%': { transform: 'translateX(-50%)' },
+        },
+        // the classic technique: `top` travels 100% → -170% on an absolutely
+        // positioned plane that is rotateX-tilted inside a perspective viewport,
+        // so distant lines shrink into the vanishing point
+        crawl: {
+          '0%': { top: '100%' },
+          '100%': { top: '-170%' },
+        },
+        'twinkle-a': {
+          '0%, 100%': { opacity: '0.55' },
+          '50%': { opacity: '0.9' },
+        },
+        'twinkle-b': {
+          '0%, 100%': { opacity: '0.35' },
+          '50%': { opacity: '0.6' },
         },
       },
     },

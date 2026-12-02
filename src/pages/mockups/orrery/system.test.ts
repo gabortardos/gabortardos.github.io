@@ -2,7 +2,7 @@
 // integrity of the detail blocks. (Exhibit assets are verified by the HTTP
 // gate: dev-server + live 200 checks, logged in ROADMAP.)
 import { describe, expect, it } from 'vitest';
-import { system } from './system';
+import { intro, system } from './system';
 import type { BodySpec, MoonSpec } from './system';
 
 // widen the satisfies-inferred literal union (assignability itself is already
@@ -129,5 +129,29 @@ describe('orrery system — moon micropage data', () => {
     expect(d?.tech?.length ?? 0).toBeGreaterThanOrEqual(3);
     expect(d?.facts?.some(([k]) => k === 'built with')).toBe(true);
     expect(d?.facts?.some(([k, v]) => k === 'version' && v.includes('V1.1'))).toBe(true);
+  });
+});
+
+// P4.4: the opening-crawl intro — copy lives in system.ts so the owner can
+// re-author it in one place (e.g. "a model that knows him better"); the
+// IntroCrawl component only animates whatever is here.
+describe('intro crawl script', () => {
+  it('ships a complete script — blue line, episode kicker, title and a skippable crawl', () => {
+    expect(intro.line.length).toBeGreaterThan(15);
+    expect(intro.title.toLowerCase()).toContain('gábor');
+    expect(intro.episode.toLowerCase()).toContain('brainstorm');
+    expect(intro.skip.toLowerCase()).toContain('skip');
+    expect(intro.paragraphs.length).toBeGreaterThanOrEqual(3);
+    intro.paragraphs.forEach((p) => expect(p.length).toBeGreaterThan(120));
+  });
+
+  it('tells the owner’s actual story — passion, unfinished-by-design, hobby honesty', () => {
+    const all = intro.paragraphs.join(' ').toLowerCase();
+    expect(all).toContain('passion');
+    expect(all).toContain('germany');
+    expect(all).toContain('finished');
+    expect(all).toContain('hobby');
+    expect(all).toContain('brainstorm');
+    expect(all).toContain('not for you');
   });
 });
