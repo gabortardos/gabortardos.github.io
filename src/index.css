@@ -31,12 +31,12 @@ body {
   background-size: 560px 560px;
 }
 
-/* P4.4.2 intro crawl — the distant text fades into space. The mask sits on the
-   STATIONARY perspective viewport (screen space), never on the moving track, so
-   the fade line stays put while the text recedes through it: fully visible up
-   to 25% of the viewport height, gone from 36% — where the 45deg projection has
-   already shrunk a line to ~40% and it is crawling towards the vanishing point. */
-.intro-crawl-mask {
-  -webkit-mask-image: linear-gradient(to top, black 25%, transparent 36%);
-  mask-image: linear-gradient(to top, black 25%, transparent 36%);
-}
+/* P4.4.2/P4.4.3 intro crawl — the distant text fades into space. The mask sits
+   on the STATIONARY perspective viewport (screen space), never on the moving
+   track, so the fade band stays put while the text recedes through it. Since
+   P4.4.3 the gradient is GENERATED from the one timing config
+   (crawlMaskGradient in src/pages/mockups/introTiming.ts) and set inline on
+   the viewport: opaque through the whole readable foreground (to 65% of the
+   viewport height), then a long eased ramp to fully transparent exactly at the
+   plane's vanishing point (38%) — the former hardcoded 25% → 36% band cut the
+   text off at 64% while the lines were still ~40% size. */

@@ -1,25 +1,48 @@
 // P4.4 (owner request): the Star-Wars-style opening crawl — the arrival
-// experience on `/`. The film-accurate technique is pure CSS 3D in three
-// layers: a STATIONARY perspective viewport, a FIXED rotateX(45deg) plane
-// (transform-origin at its bottom edge) and an inner text track whose
-// `crawl` keyframes translate it along the plane's LOCAL axis from below the
-// near edge towards the vanishing point — so every line genuinely recedes in
-// depth (shrinks, slows, converges) instead of the whole block sliding in
-// screen space (the P4.4.2 fix: a `top`-slide keeps each line's width).
-// Replaces the old 2.4s Ignition overlay under the same onDone
-// contract, so the hero reveal below is untouched. Plays once per browser
-// session (sessionStorage guard), is skippable at any moment (click/tap,
-// Esc/Enter/Space, or the chip), and never plays under prefers-reduced-motion.
-// All copy lives in orrery/system.ts (`intro`) — data-only, swappable without
-// touching this animation.
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+// experience on `/`. Pure CSS 3D in three layers: a STATIONARY perspective
+// viewport, a FIXED rotateX(45deg) plane (transform-origin at its bottom edge)
+// and an inner text track that the `crawl` keyframes translate along the
+// plane's LOCAL axis towards the vanishing point, so every line genuinely
+// recedes in depth (shrinks, slows, converges). P4.4.2 fixed that geometry
+// (review of b30d71c). P4.4.3 (independent review of c48551e) fixes the PACING
+// and the DEPTH READ:
+//   • the duration is no longer a constant. When phase 2 mounts the track is
+//     MEASURED and computeCrawlTiming() derives travel + duration from the
+//     actual word count, the track height and the viewport. introTiming.ts is
+//     the ONE configuration: the keyframes read it through --crawl-from /
+//     --crawl-to / --crawl-ms, the React phases through the same object. The
+//     narrative passes the foreground entry at ~140 words per minute, then the
+//     last paragraph visibly recedes into the fade band before the dissolve.
+//     Timing is LINEAR: constant speed along the plane, perspective alone
+//     slows it on screen.
+//   • the fade band is generated from the same config — opaque through the
+//     readable foreground, a long eased ramp to the vanishing point (38% of
+//     the height on every device), so distant lines stay faintly visible.
+//   • the title card dissolves OVER the crawl's first line (AnimatePresence
+//     exit); longer line/title holds; a 1.5s dissolve into the portfolio.
+//   • controls: skip (click/tap, Esc/Enter/Space, the chip), pause/resume
+//     (button or P), read as static text (IntroReader), explicit replay from
+//     the site footer (`replay` prop; the once-per-session guard is otherwise
+//     read once at mount). Never plays under prefers-reduced-motion.
+// Copy lives in orrery/system.ts (`intro`) — data-only.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { AnimationEvent as ReactAnimationEvent, CSSProperties } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { intro } from './orrery/system';
+import { INTRO_TIMING, computeCrawlTiming, countWords, crawlMaskGradient, type CrawlTiming } from './introTiming';
+import IntroReader from './IntroReader';
 
 const SEEN_KEY = 'gtrd-intro-v1'; // session-scoped replay guard
-const LINE_MS = 2600; // phase 0 — the blue line
-const TITLE_MS = 3600; // phase 1 — the title card
-const CRAWL_MS = 44000; // phase 2 — matches the `crawl` keyframe duration (44s = half speed, owner tuning)
+const CHIP =
+  'cursor-pointer rounded-full border border-white/15 bg-[#070b18]/80 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.25em] text-[#9aa3b8] backdrop-blur transition-colors hover:text-white';
+
+function hasSeen(): boolean {
+  try {
+    return !!window.sessionStorage.getItem(SEEN_KEY);
+  } catch {
+    return false;
+  }
+}
 
 function markSeen(): void {
   try {
@@ -29,21 +52,38 @@ function markSeen(): void {
   }
 }
 
-export default function IntroCrawl({ onDone }: { onDone: () => void }) {
+/** one human-readable line with the derived numbers — for the DOM, the harness and the owner */
+function describeTiming(t: CrawlTiming): string {
+  const passage = (t.passageMs / 1000).toFixed(1);
+  const recede = ((t.totalMs - t.passageMs) / 1000).toFixed(1);
+  return `${t.words} words @ ${t.wordsPerMinute} wpm = ${passage}s passage + ${recede}s recession · track ${Math.round(
+    t.trackHeight,
+  )}px · viewport ${t.viewportHeight}px`;
+}
+
+interface IntroCrawlProps {
+  /** explicit replay from the site footer — ignores the once-per-session guard */
+  replay?: boolean;
+  onDone: () => void;
+}
+
+export default function IntroCrawl({ replay = false, onDone }: IntroCrawlProps) {
   const reduced = useReducedMotion();
   // the replay decision is read once at mount — replaying belongs to a reload
-  const [playing] = useState(() => {
-    try {
-      return !window.sessionStorage.getItem(SEEN_KEY);
-    } catch {
-      return true;
-    }
-  });
+  // (or to the explicit footer control, which passes `replay`)
+  const [playing] = useState(() => replay || !hasSeen());
   const [phase, setPhase] = useState<0 | 1 | 2>(0);
   const [leaving, setLeaving] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [timing, setTiming] = useState<CrawlTiming | null>(null);
   const doneRef = useRef(false); // onDone must fire exactly once
+  const trackRef = useRef<HTMLDivElement>(null);
+  const wordsRef = useRef(countWords(intro.paragraphs));
 
   const finish = useCallback((): void => {
+    setReading(false);
+    setPaused(false);
     markSeen();
     setLeaving(true); // the overlay fades itself out, then reports onDone
   }, []);
@@ -57,143 +97,272 @@ export default function IntroCrawl({ onDone }: { onDone: () => void }) {
     }
   }, [reduced, playing, onDone]);
 
-  // the three phases run on timers; the crawl ends itself
+  // phases 0 → 1 → 2 run on timers fed by the one timing config; the crawl
+  // ends itself (animationend on the track — which a pause simply delays)
   useEffect(() => {
     if (reduced || !playing || leaving) return;
     if (phase === 0) {
-      const t = window.setTimeout(() => setPhase(1), LINE_MS);
+      const t = window.setTimeout(() => setPhase(1), INTRO_TIMING.lineMs);
       return () => window.clearTimeout(t);
     }
     if (phase === 1) {
-      const t = window.setTimeout(() => setPhase(2), TITLE_MS);
+      const t = window.setTimeout(() => setPhase(2), INTRO_TIMING.titleMs);
       return () => window.clearTimeout(t);
     }
-    const t = window.setTimeout(finish, CRAWL_MS);
-    return () => window.clearTimeout(t);
-  }, [phase, playing, leaving, reduced, finish]);
+  }, [phase, playing, leaving, reduced]);
 
-  // skip: any click/tap or the usual keys, at any moment
+  // P4.4.3: measure the track → derive the crawl timing. Layout effect, so the
+  // very first painted frame of phase 2 already runs at the derived speed.
+  const measure = useCallback((): void => {
+    const track = trackRef.current;
+    if (!track) return;
+    const lines = track.querySelectorAll<HTMLElement>('[data-crawl]');
+    const last = lines[lines.length - 1];
+    if (!last) return;
+    // offsetTop/offsetHeight are layout values — untouched by the tilt/translate
+    setTiming(
+      computeCrawlTiming({
+        words: wordsRef.current,
+        trackHeight: last.offsetTop + last.offsetHeight,
+        viewportHeight: window.innerHeight,
+      }),
+    );
+  }, []);
+  useLayoutEffect(() => {
+    if (phase === 2) measure();
+  }, [phase, measure]);
   useEffect(() => {
-    if (reduced || !playing || leaving) return;
-    const skip = (): void => finish();
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') skip();
+    if (phase !== 2) return;
+    let raf = 0;
+    let alive = true;
+    const onResize = (): void => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(measure);
     };
-    window.addEventListener('pointerdown', skip);
+    window.addEventListener('resize', onResize);
+    // a late webfont reflows the track → re-derive (a running CSS animation
+    // keeps its elapsed time when its duration changes; it never restarts)
+    document.fonts.ready.then(() => {
+      if (alive) measure();
+    });
+    return () => {
+      alive = false;
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [phase, measure]);
+
+  // skip: any click/tap or the usual keys, at any moment — but never from
+  // inside a control bar OF THIS OVERLAY (its buttons own their pointer +
+  // keys) and never while the reader is up (it has its own Escape handling).
+  // Scoped to the overlay on purpose: the site footer wraps its replay/read
+  // links in data-intro-controls too, and a focused footer button must not
+  // swallow Escape right after "replay the intro".
+  useEffect(() => {
+    if (reduced || !playing || leaving || reading) return;
+    const inControls = (target: EventTarget | null): boolean =>
+      target instanceof Element && !!target.closest('[data-intro-phase] [data-intro-controls]');
+    const onPointer = (e: PointerEvent): void => {
+      if (!inControls(e.target)) finish();
+    };
+    const onKey = (e: KeyboardEvent): void => {
+      // P is never a button key, so it toggles from anywhere — even with a
+      // control focused (the guard below is for Space/Enter on the buttons)
+      if ((e.key === 'p' || e.key === 'P') && phase === 2) {
+        setPaused((p) => !p);
+        return;
+      }
+      if (inControls(e.target)) return;
+      if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        finish();
+      }
+    };
+    window.addEventListener('pointerdown', onPointer);
     window.addEventListener('keydown', onKey);
     return () => {
-      window.removeEventListener('pointerdown', skip);
+      window.removeEventListener('pointerdown', onPointer);
       window.removeEventListener('keydown', onKey);
     };
-  }, [reduced, playing, leaving, finish]);
+  }, [reduced, playing, leaving, reading, phase, finish]);
 
   if (reduced || !playing) return null;
 
+  const mask = crawlMaskGradient();
+  const maskStyle: CSSProperties = { WebkitMaskImage: mask, maskImage: mask };
+  // the keyframes' endpoints + duration — the only place the CSS learns them.
+  // paused = animation-play-state, so the track resumes from the same instant
+  const trackStyle = timing
+    ? ({
+        '--crawl-from': `${-timing.startPx}px`,
+        '--crawl-to': `${-(timing.startPx + timing.travelPx)}px`,
+        '--crawl-ms': `${timing.totalMs}ms`,
+        animationPlayState: paused || reading ? 'paused' : 'running',
+      } as CSSProperties)
+    : undefined;
+  const onCrawlEnd = (e: ReactAnimationEvent<HTMLDivElement>): void => {
+    if (e.target !== e.currentTarget || e.animationName !== 'crawl') return;
+    finish();
+  };
+
   return (
-    <motion.div
-      role="dialog"
-      aria-modal="true"
-      aria-label={`${intro.title} — introduction`}
-      className="fixed inset-0 z-50 select-none overflow-hidden bg-[#04060d]"
-      initial={{ opacity: 1 }}
-      animate={{ opacity: leaving ? 0 : 1 }}
-      transition={{ duration: leaving ? 0.8 : 0.2 }}
-      onAnimationComplete={() => {
-        if (leaving && !doneRef.current) {
-          doneRef.current = true;
-          onDone();
-        }
-      }}
-    >
-      {/* two depths of starfield (dot layers defined in index.css) */}
-      <div aria-hidden className="intro-stars intro-stars-a animate-star-a absolute inset-0" />
-      <div aria-hidden className="intro-stars intro-stars-b animate-star-b absolute inset-0" />
+    <>
+      <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${intro.title} — introduction`}
+        data-intro-phase={phase}
+        data-intro-timing={timing ? describeTiming(timing) : undefined}
+        aria-hidden={reading || undefined}
+        className="fixed inset-0 z-50 select-none overflow-hidden bg-[#04060d]"
+        initial={{ opacity: 1 }}
+        animate={{ opacity: leaving ? 0 : 1 }}
+        transition={{ duration: leaving ? INTRO_TIMING.leaveMs / 1000 : 0.2, ease: 'easeOut' }}
+        onAnimationComplete={() => {
+          if (leaving && !doneRef.current) {
+            doneRef.current = true;
+            onDone();
+          }
+        }}
+      >
+        {/* two depths of starfield (dot layers defined in index.css) */}
+        <div aria-hidden className="intro-stars intro-stars-a animate-star-a absolute inset-0" />
+        <div aria-hidden className="intro-stars intro-stars-b animate-star-b absolute inset-0" />
 
-      {/* phase 0 — the blue line */}
-      {phase === 0 && (
-        <motion.p
-          key="line"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: [0, 1, 1, 0] }}
-          transition={{ duration: LINE_MS / 1000, times: [0, 0.22, 0.8, 1], ease: 'easeInOut' }}
-          className="absolute inset-x-0 top-[38%] px-6 text-center font-display text-2xl font-semibold tracking-wide text-[#7fb2ff] sm:text-4xl"
-        >
-          {intro.line}
-        </motion.p>
-      )}
-
-      {/* phase 1 — the title card: the wordmark rises out of its tilt, outlined gold */}
-      {phase === 1 && (
-        <motion.div
-          key="title"
-          className="absolute inset-0 flex flex-col items-center justify-center px-6"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: [0, 1, 1, 0] }}
-          transition={{ duration: TITLE_MS / 1000, times: [0, 0.2, 0.82, 1], ease: 'easeInOut' }}
-        >
+        {/* phase 0 — the blue line */}
+        {phase === 0 && (
           <motion.p
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.15, duration: 0.6 }}
-            className="font-mono text-[10px] uppercase tracking-[0.4em] text-[#ffd9a0] sm:text-xs"
+            key="line"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: [0, 1, 1, 0] }}
+            transition={{ duration: INTRO_TIMING.lineMs / 1000, times: [0, 0.22, 0.8, 1], ease: 'easeInOut' }}
+            className="absolute inset-x-0 top-[38%] px-6 text-center font-display text-2xl font-semibold tracking-wide text-[#7fb2ff] sm:text-4xl"
           >
-            {intro.episode}
+            {intro.line}
           </motion.p>
-          <motion.h1
-            initial={{ opacity: 0, rotateX: 45, scale: 0.92 }}
-            animate={{ opacity: 1, rotateX: 0, scale: 1 }}
-            transition={{ delay: 0.3, duration: 1.4, ease: 'easeOut' }}
-            className="mt-5 text-center font-display text-5xl font-bold uppercase leading-none tracking-tight text-transparent sm:text-7xl"
+        )}
+
+        {/* phase 1 — the title card. P4.4.3: it no longer fades itself out —
+            when phase 2 starts it EXITS over 0.9s while the crawl's first line
+            is already rising underneath: no empty screen between the two. */}
+        <AnimatePresence>
+          {phase === 1 && (
+            <motion.div
+              key="title"
+              className="absolute inset-0 flex flex-col items-center justify-center px-6"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: [0, 1, 1] }}
+              exit={{ opacity: 0, transition: { duration: 0.9, ease: 'easeOut' } }}
+              transition={{ duration: INTRO_TIMING.titleMs / 1000, times: [0, 0.2, 1], ease: 'easeInOut' }}
+            >
+              <motion.p
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.15, duration: 0.6 }}
+                className="font-mono text-[10px] uppercase tracking-[0.4em] text-[#ffd9a0] sm:text-xs"
+              >
+                {intro.episode}
+              </motion.p>
+              <motion.h1
+                initial={{ opacity: 0, rotateX: 45, scale: 0.92 }}
+                animate={{ opacity: 1, rotateX: 0, scale: 1 }}
+                transition={{ delay: 0.3, duration: 1.4, ease: 'easeOut' }}
+                className="mt-5 text-center font-display text-5xl font-bold uppercase leading-none tracking-tight text-transparent sm:text-6xl lg:text-7xl"
+                style={{ WebkitTextStroke: '1.5px #ffd9a0' }}
+              >
+                {intro.title}
+              </motion.h1>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* phase 2 — the crawl, the P4.4.2 layering (review of b30d71c): a
+            STATIONARY perspective viewport that also carries the generated
+            screen-space mask; inside it a FIXED rotateX(45deg) plane about its
+            bottom edge (the near edge); inside that the only moving part — the
+            track, starting at the near edge (top-full) and translated along the
+            plane's LOCAL axis by the `crawl` keyframes. The first line starts
+            startVh above the near edge, so it is already fully in view while the
+            title dissolves. The plane deliberately has NO overflow clip: its own
+            top edge projects to ~59% of the height, which would cut the text
+            off in the middle of the fade band (the stage clips the near edge). */}
+        {phase === 2 && (
+          <div
+            data-crawl-stage
+            className="intro-crawl-stage absolute inset-0 overflow-hidden"
             style={{
-              WebkitTextStroke: '1.5px #ffd9a0',
-              textShadow: '0 0 28px rgba(255, 217, 160, 0.35)',
+              perspective: `${INTRO_TIMING.perspectiveVh}vh`,
+              perspectiveOrigin: `50% ${INTRO_TIMING.originY * 100}%`,
+              ...maskStyle,
             }}
           >
-            {intro.title}
-          </motion.h1>
-        </motion.div>
-      )}
-
-      {/* phase 2 — the crawl (P4.4.2 architecture, three layers):
-          1. the perspective viewport — STATIONARY, clipped, and masked so the
-             distant text fades into space where the lines converge;
-          2. the tilted plane — STATIONARY rotateX(45deg) about its bottom edge;
-          3. the inner track — the ONLY moving part. It starts below the near
-             edge (`top-full`) and the `crawl` keyframes translate it along the
-             plane's LOCAL axis, so each line enters at the bottom in the
-             foreground and recedes in genuine depth: continuously smaller,
-             slower, both edges converging on ONE vanishing point.
-          Geometry: the vanishing point of a 45deg plane sits d·cot(45deg) = d
-          above the perspective origin. With perspective 37vh and the origin at
-          75% height that is 38% of the viewport height on EVERY device — so
-          the convergence point does not drift between desktop/mobile/landscape.
-          The plane also clips its content (`overflow-hidden`) in LOCAL space:
-          nothing below the near edge — where the projection would swell towards
-          the camera plane — is ever painted, so a line appears at the bottom edge
-          at exactly scale 1 and nothing behind the camera is rasterised. */}
-      {phase === 2 && (
-        <div className="intro-crawl-mask absolute inset-0 overflow-hidden [perspective:37vh] [perspective-origin:50%_75%]">
-          <div className="absolute inset-0 overflow-hidden [transform:rotateX(45deg)] [transform-origin:50%_100%]">
-            <div className="animate-crawl absolute inset-x-0 top-full will-change-transform">
-              <div className="mx-auto w-[88%] max-w-4xl text-left font-display text-2xl font-semibold leading-relaxed text-[#ffd9a0] sm:text-justify sm:text-3xl lg:text-4xl">
-                {intro.paragraphs.map((p, i) => (
-                  <p key={i} data-crawl={`p${i + 1}`} className="mb-10">
-                    {p}
-                  </p>
-                ))}
+            <div className="intro-crawl-plane absolute inset-0 [transform:rotateX(45deg)] [transform-origin:50%_100%]">
+              <div
+                ref={trackRef}
+                data-crawl-track
+                className="intro-crawl-track animate-crawl absolute inset-x-0 top-full will-change-transform"
+                style={trackStyle}
+                onAnimationEnd={onCrawlEnd}
+              >
+                <div className="intro-crawl-text mx-auto w-[88%] max-w-4xl text-left font-display text-2xl font-semibold leading-relaxed text-[#ffd9a0] sm:text-justify sm:text-3xl md:text-4xl">
+                  {intro.paragraphs.map((text: string, i: number) => (
+                    <p
+                      key={i}
+                      data-crawl={`p${i + 1}`}
+                      data-crawl-paragraph={i + 1}
+                      className={i < intro.paragraphs.length - 1 ? 'mb-10 sm:mb-12' : undefined}
+                    >
+                      {text}
+                    </p>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      <button
-        type="button"
-        onClick={finish}
-        className="absolute bottom-5 right-5 z-10 cursor-pointer rounded-full border border-white/15 bg-[#070b18]/80 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.25em] text-[#9aa3b8] backdrop-blur transition-colors hover:text-white"
-      >
-        {intro.skip} →
-      </button>
-    </motion.div>
+        {/* P4.4.3 visitor controls — unobtrusive, but never captured by the
+            global skip listeners (data-intro-controls is excluded there, and
+            pointerdown is stopped at the bar itself). */}
+        <div
+          data-intro-controls
+          className="absolute right-4 top-4 z-10 flex flex-wrap items-center gap-2"
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          {phase === 2 && (
+            <>
+              <button type="button" data-intro-pause className={CHIP} onClick={() => setPaused((p) => !p)}>
+                {paused ? '▸ resume' : '❚❚ pause'}
+              </button>
+              <button type="button" data-intro-read className={CHIP} onClick={() => setReading(true)}>
+                read as text
+              </button>
+            </>
+          )}
+          <button type="button" data-intro-skip className={CHIP} onClick={finish}>
+            {intro.skip} →
+          </button>
+        </div>
+
+        {/* reading the crawl as static text: the animation is held while the
+            reader is open and continues from the same instant on resume */}
+        <AnimatePresence>
+          {phase === 2 && reading && (
+            <IntroReader key="intro-reader" variant="crawl" onClose={finish} onResume={() => setReading(false)} />
+          )}
+        </AnimatePresence>
+      </motion.div>
+
+      {/* assistive-tech path: the same introduction, invisible on screen */}
+      <div className="sr-only">
+        <p>{intro.line}</p>
+        <p>{intro.episode}</p>
+        <h2>{intro.title}</h2>
+        {intro.paragraphs.map((text: string, i: number) => (
+          <p key={i}>{text}</p>
+        ))}
+      </div>
+    </>
   );
 }
+

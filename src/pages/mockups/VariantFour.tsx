@@ -13,6 +13,8 @@ import type { BodySpec, MoonDetail, MoonSpec } from './orrery/system';
 import type { OrreryApi } from './orrery/scene';
 // P4.4: the opening-crawl arrival — replaced the old Ignition overlay
 import IntroCrawl from './IntroCrawl';
+// P4.4.3: the same introduction as plain, scrollable text (footer "read the intro")
+import IntroReader from './IntroReader';
 
 const OrreryBackground = lazy(() => import('./orrery/OrreryBackground'));
 
@@ -387,6 +389,13 @@ export default function VariantFour() {
   const reduced = useReducedMotion();
   const [ignited, setIgnited] = useState(false);
 
+  // P4.4.3: explicit replay + static reading of the introduction from the
+  // footer. Deliberately SEPARATE from `ignited`: a replay must not re-run the
+  // hero reveal, the sky hint or the camera ignite — the crawl simply plays on
+  // top again and hands straight back to the page as it was.
+  const [replayIntro, setReplayIntro] = useState(false);
+  const [readIntro, setReadIntro] = useState(false);
+
   useEffect(() => {
     if (reduced) setIgnited(true);
   }, [reduced]);
@@ -568,7 +577,18 @@ export default function VariantFour() {
           }}
         />
       </Suspense>
-      {!ignited && <IntroCrawl onDone={() => setIgnited(true)} />}
+      {(!ignited || replayIntro) && (
+        <IntroCrawl
+          replay={replayIntro}
+          onDone={() => {
+            setIgnited(true);
+            setReplayIntro(false);
+          }}
+        />
+      )}
+      <AnimatePresence>
+        {readIntro && <IntroReader key="intro-reader" variant="site" onClose={() => setReadIntro(false)} />}
+      </AnimatePresence>
 
       {/* Content floats above the live canvas; empty areas pass pointer events
           through to the 3D layer, text blocks opt back in. */}
@@ -662,9 +682,31 @@ export default function VariantFour() {
               prefers-reduced-motion renders a static frame instead.
               planet + moon imagery: NASA/JPL, via Solar System Explorer.
             </p>
-            <div className="pointer-events-auto mt-6 flex flex-wrap items-center justify-between font-mono text-[11px] uppercase tracking-[0.2em] text-[#7c86a5]">
+            <div className="pointer-events-auto mt-6 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 font-mono text-[11px] uppercase tracking-[0.2em] text-[#7c86a5]">
               <span>© 2026 Gábor Tardos</span>
-              <span>Gábor’s Creations</span>
+              {/* P4.4.3: the introduction on demand. Under prefers-reduced-motion
+                  the crawl never plays, so only the text version is offered. */}
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2" data-intro-controls>
+                {!reduced && (
+                  <button
+                    type="button"
+                    data-intro-replay
+                    onClick={() => setReplayIntro(true)}
+                    className="cursor-pointer transition-colors hover:text-white"
+                  >
+                    ▸ replay the intro
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-intro-read
+                  onClick={() => setReadIntro(true)}
+                  className="cursor-pointer transition-colors hover:text-white"
+                >
+                  read the intro
+                </button>
+                <span>Gábor’s Creations</span>
+              </div>
             </div>
           </div>
         </footer>

@@ -11,8 +11,12 @@ export default {
       },
       animation: {
         marquee: 'marquee 30s linear infinite',
-        // P4.4: opening-crawl intro (see src/pages/mockups/IntroCrawl.tsx)
-        crawl: 'crawl 44s linear forwards',
+        // P4.4: opening-crawl intro (see src/pages/mockups/IntroCrawl.tsx).
+        // P4.4.3: duration and travel are NOT set here any more. IntroCrawl
+        // derives them from the measured track + viewport (introTiming.ts) and
+        // injects them as --crawl-from / --crawl-to / --crawl-ms on the track;
+        // the fallbacks below only apply if those variables were ever missing.
+        crawl: 'crawl var(--crawl-ms, 150000ms) linear forwards',
         'star-a': 'twinkle-a 3.4s ease-in-out infinite',
         'star-b': 'twinkle-b 5.6s ease-in-out infinite',
       },
@@ -23,18 +27,20 @@ export default {
         },
         // P4.4.2 — genuine depth travel. The perspective viewport and the
         // rotateX(45deg) plane are STATIONARY; only the INNER track animates,
-        // translateY in the plane's LOCAL axis: it starts below the near edge
-        // and travels 185% of its own height up the plane (enough for the last
-        // line to pass the fade line well before 44s on every viewport; the
-        // per-viewport measurements live in design/verify-crawl.mjs). Because the
-        // translation composes inside the tilt, every line recedes in z while
-        // it rises — continuously shrinking, decelerating and converging on one
-        // vanishing point, like the film. (The former `top: 100% → -170%` slide
-        // moved the tilted block in screen space only — each line kept its
-        // projected width; flagged by an independent review of b30d71c.)
+        // translateY along the plane's LOCAL axis: it starts a line's height
+        // above the near edge and travels until the LAST line has receded into
+        // the fade band — so every line shrinks, decelerates and converges on
+        // one vanishing point, like the film. (The former `top: 100% → -170%`
+        // slide moved the tilted block in screen space only — each line kept
+        // its projected width; flagged by an independent review of b30d71c.)
+        // P4.4.3: the two endpoints and the duration are CSS variables set
+        // per viewport from the ONE timing config (src/pages/mockups/
+        // introTiming.ts) — the review of c48551e measured the fixed 44s at
+        // ~477 words per minute, far past a readable pace. Fallbacks = the
+        // P4.4.2 constants, used only if the variables are missing.
         crawl: {
-          '0%': { transform: 'translateY(0)' },
-          '100%': { transform: 'translateY(-185%)' },
+          '0%': { transform: 'translateY(var(--crawl-from, 0%))' },
+          '100%': { transform: 'translateY(var(--crawl-to, -185%))' },
         },
         'twinkle-a': {
           '0%, 100%': { opacity: '0.55' },

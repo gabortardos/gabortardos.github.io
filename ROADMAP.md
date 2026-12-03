@@ -340,6 +340,56 @@ stylized Mercury/Moon/Earth/Saturn/Europa set)
       at the fixed 44 s the mobile track is ~43 lines (≈1 line/s entering, ≈6 s
       readable each) vs ≈18 lines on desktop (≈10 s each) — a longer mobile
       duration / shorter mobile copy is an owner decision.
+- [x] P4.4.3 Crawl pacing, fade to the vanishing point, visitor controls
+      (review of `c48551e`, 2026-12-03): the review measured the fixed 44 s at
+      ~477 words/min at the foreground entry and a fade band (25% → 36%) that
+      cut the text off at 64% height while the plane's vanishing point sits at
+      38% — the text never visibly travelled into the distance. Rebuilt around
+      ONE config, `src/pages/mockups/introTiming.ts` (`INTRO_TIMING`: line 4 s ·
+      title 6.2 s · leave 1.5 s · **142 wpm** target pace · 37vh perspective ·
+      45° tilt · fade band **0.65 → 0.38** · end position 0.57 · recession cap
+      60 s). The duration is DERIVED per viewport from the actual word count
+      (189), the MEASURED track (layout effect; re-measured on resize and on a
+      late webfont) and the viewport via `projectY` / `solvePlaneTravel` — the
+      closed-form inverse of the rotateX(45°) perspective projection → constant
+      speed along the plane; endpoints + duration are injected as
+      `--crawl-from / --crawl-to / --crawl-ms` (the tailwind keyframes are just
+      those variables). The mask gradient is generated from the same numbers:
+      opaque through the readable foreground (to 65%), then an eased
+      (1−t)^1.5 ramp to fully transparent exactly at the vanishing point — every
+      line now shrinks AND fades into the distance instead of being cut off.
+      The last line recedes to 57% height (half size) or for 60 s, whichever
+      comes first, then the overlay dissolves. Visitor controls
+      (`data-intro-controls`, excluded from the global skip): pause/resume
+      (button or `P`), "read as text" → new `IntroReader` (static, scrollable,
+      same starfield/kicker/wordmark; the crawl holds and resumes where it
+      was), skip. Footer: "▸ replay the intro" (plays on top again WITHOUT
+      re-running the hero reveal/fly-to) and "read the intro" (the only intro
+      offered under prefers-reduced-motion). 10 new tests pin the arithmetic
+      (word count → pace, projection inverse, the four measured viewports, the
+      tall-viewport time cap, generated gradient monotonic) — 24/24. PROOF, not
+      build-only: `design/verify-crawl.mjs` (gitignored) now plays the WHOLE
+      crawl in real time on 4 viewports in parallel, one headless Chrome EACH
+      (a background tab throttles the animation clock — run 1 "measured" a
+      hidden mobile page at currentTime 0 for 25 s: invalid), sampling every
+      rendered line every 250 ms → **64/64**. Measured: 189 words @ 142 wpm =
+      79.9 s passage + recession 60.0 / 50.5 / 60.0 / 32.1 s (desktop /
+      mobile / tablet / landscape) = 139.9 / 130.4 / 139.9 / 112.0 s total;
+      readable dwell per line median 35 / 12.9 / 40.7 / 12.0 s (min 33.3 /
+      11.7 / 37.8 / 11.7); the same line's projected width desktop 858 →
+      189 px, mobile 320 → 56; foreground + distant text on screen together in
+      276 / 145 / 192 / 166 samples; the final paragraph keeps receding
+      24.6 / 37.8 / 19.0 / 19.8 s after leaving the reading band; title→crawl
+      seam 0 empty frames; 0 horizontal overflow; controls 17/17. Two REAL
+      bugs found by the browser run and fixed: `P` was ignored while a control
+      had focus, and Escape/Enter/Space were swallowed after a footer replay
+      (the footer wrapper also carries `data-intro-controls`, so the
+      still-focused replay button counted as "inside a control bar" — the guard
+      is now scoped to the overlay). Screenshots in `design/verify/`.
+      TRADE-OFF flagged, not changed: on time-capped viewports (desktop /
+      tablet) the dissolve starts with the last line at 0.62–0.64 height (mask
+      alpha ≈0.84–0.95); a higher fade start would push the landscape dwell
+      under the 5 s floor, a longer cap lengthens the intro — owner call.
 
 **Tie-ins to later milestones**
 - M2: project pages open as “landing views”; gallery filter as an orbit map.
@@ -388,4 +438,5 @@ stylized Mercury/Moon/Earth/Saturn/Europa set)
 | 2026-10-21 | v4 P4.4.1 CI deploy (run for `a6acf87`) + live verification | ✅ green — workflow ✓ incl. Pages deploy; live (cache-busted) root 200 → `index-q1RqHqCb.js` (**327,396 B = exact local match**) with all three geometry probes present (`rotateX(45deg)` · `perspective-origin:50%_38%` · `perspective:300px`); orrery chunk live byte-exact 587,344 B. Tuned crawl fully live on `/`. |
 | 2026-12-03 | v4 P4.4.2 crawl depth-travel fix (review of `b30d71c`) — local gate + browser geometry verification | ✅ green — 0 TS errors · 14/14 tests · build OK. Main bundle 327,396 → **327,342 B** (−54 B); CSS 18,538 B; orrery chunk byte-identical 587,344 B (hash-only). Browser proof (Chrome over CDP vs `vite preview`): **25/25** — same-line projected width strictly decreasing on desktop 126.7 → 81.7 → 58.8 → 25.8 px / mobile 54.7 → 29.7 → 20.4 → 8.4 / landscape 107.9 → 47.8 → 30.4 → 11.3; decelerating rise (135 vs 77 px); converging edges; final paragraph above the fade line at 41 s (desktop 545 < 576 px); Esc skip + session guard + no replay + reduced motion. First run 3 FAIL → −185% travel + plane clip → retest green. CI + live verification logged after push. |
 | 2026-12-03 | v4 P4.4.2 CI deploy (run for `f89ff00`) + live verification | ✅ green — workflow ✓ incl. Pages deploy (run 47001922698: build 19 s, deploy 9 s). Live (cache-busted) root 200 → `index-CY6XCVqi.js` (**327,342 B = exact local match**) + `index-KG3aUmuR.css` (18,538 B); probes present: `translateY(-185%)` · `perspective:37vh` · `data-crawl` · `intro-crawl-mask` (live rule `linear-gradient(to top,black 25%,transparent 36%)` with `-webkit-` prefix) · `gtrd-intro-v1`; zero stale strings (`-160%` · `-170%` · `text-align-last` · `perspective:300px`); orrery chunk `OrreryBackground-BnKkEp1-.js` live byte-exact 587,344 B. Depth-travel crawl fully live on `/`. |
+| 2026-12-03 | v4 P4.4.3 crawl pacing + fade to the vanishing point + visitor controls — local gate + real-time browser verification | ✅ green — 0 TS errors · 24/24 tests (10 new: `introTiming` arithmetic — word count → 142 wpm pace, projection inverse, the four measured viewports, tall-viewport time cap, generated gradient monotonic) · build OK. Main bundle 327,342 → **333,924 B** (+6.6 kB: `IntroReader` + timing module + controls; gzip 109.8 kB); CSS 18,538 → **19,290 B**; orrery chunk byte-identical 587,344 B (hash-only). Browser proof: **64/64** — full real-time playbacks on desktop / mobile / tablet / landscape in parallel, one headless Chrome each (the first attempt used one browser with four tabs: the background tabs were throttled, `visibilityState` hidden and the animation clock frozen at 0 — those numbers were discarded, the harness now asserts 0 hidden samples), 250 ms line sampling, 17 controls checks. Two real bugs caught by the run and fixed before commit (`P` with a focused control; Escape after a footer replay). Measured numbers in the P4.4.3 block above. CI + live verification logged after push. |
 
