@@ -390,6 +390,65 @@ stylized Mercury/Moon/Earth/Saturn/Europa set)
       tablet) the dissolve starts with the last line at 0.62–0.64 height (mask
       alpha ≈0.84–0.95); a higher fade start would push the landscape dwell
       under the 5 s floor, a longer cap lengthens the intro — owner call.
+- [x] P4.4.4 "The Curiosity Frontier" + the cinematic finale (owner request,
+      2026-12-03): the crawl's copy is now the owner-approved narrative,
+      verbatim — 11 paragraphs, 250 words, closing statement "Welcome to my
+      universe." — in ONE data block (`intro` at the end of system.ts: `line`
+      "…in a mind not so far away…" / `episode: 'EPISODE IV'` / `title` / new
+      `episodeTitle: 'THE CURIOSITY FRONTIER'` / `paragraphs`); the animated
+      crawl, the static reader, the footer replay and the sr-only
+      representation all read it. Title-card hierarchy: EPISODE IV (mono
+      kicker) → outlined GÁBOR'S CREATIONS wordmark (primary) → THE CURIOSITY
+      FRONTIER (Instrument Serif italic, the hero's accent face); hold
+      6.2 → 6.6 s. The closing statement is set apart (serif italic,
+      24/36/48 px, a beat of space) and is the LAST paragraph, which the new
+      finale carries away. The ending is no longer a time-capped recession
+      (`endY 0.57` / `maxRecessionMs 60 s`: on desktop/tablet the dissolve
+      started with the last line still ~85–95% opaque, barely moving at ~3
+      px/s) but a DEDICATED sequence (`introTiming.ts`): passage (words / 142
+      wpm) → exit (the SAME speed, until the closing sentence's bottom edge
+      has crossed the whole reading band — never rushed) → finale, a fixed
+      10 s (`finaleMs`) carrying it to `finaleEndY 0.43` (deep inside the
+      fade band, ~8% scale) while the track's opacity fades (holds ~4 s, eases
+      to 0 by 10 s) → 1.5 s dissolve into the live sky. Phase 3 =
+      `animate-crawl-finale` on the SAME track (picking up from exactly
+      `--crawl-pass`); controls stay valid through it (pause / read as text /
+      skip; the reader holds the finale too). The finale's easing is DERIVED
+      per viewport: a CSS cubic-bezier leaves its start with slope y1/x1, so
+      `y1 = x1 · crawlSpeed / avgFinaleSpeed` (`finaleEaseX1 0.55 / X2 0.68 /
+      Y2 0.19` fixed; `--finale-ease` injected, the old fixed curve is only
+      the CSS fallback) — the crawl's pace depends on the track height and
+      the finale's travel on the viewport height, so ONE fixed curve cannot
+      fit all (first run: the finale left at ×1.2–3.5 the crawl's on-screen
+      pace; tablet FAIL ×2.07). Derived totals 147.9 / 136.2 / 152.4 /
+      127.9 s (desktop / mobile / tablet / landscape; MEASURED tracks 2064 /
+      2998 / 2384 / 2304 px — pinned in the tests). 26/26 tests (new:
+      handover continuity — the curve's initial slope × average finale speed
+      = the crawl speed to 0.1 px/s on every viewport; shipped curve strings
+      pinned). PROOF: `design/verify-crawl.mjs` real-time run → **96/96**
+      (18 checks × 4 viewports + 17 controls + 7 finale-controls; the first
+      run FAILed on exactly the findings below). Measured:
+      phase 3 = 9.9 / 10.2 / 10.2 / 10.1 s on the animation clock (+ 1.5 /
+      1.5 / 1.4 / 1.5 s dissolve), 45–46 samples each; handover on-screen
+      pace crawl → finale ×0.9 / ×0.93 / ×1.0 / ×1.0 (3.9 → 3.5, 5.9 → 5.5,
+      4.3 → 4.3, 3.5 → 3.5 px/s); the rush peaks at 28.9 / 26.8 / 38.6 /
+      10.6 px/s (first second 6.3 / 7.6 / 7.1 / 4.3), then settles with the
+      perspective; fade starts 4.4–4.6 s; closing-sentence tail 9.9 / 18.5 /
+      9.7 / 9.6 s; dwell/line median 22.9 / 9.2 / 26.5 / 7.9 s (min 21.9 /
+      8.1 / 24.7 / 7.7 — landscape's 46 lines in 118 s stay above the 5 s
+      floor); 0 overflow, 0 empty seam frames; all 11 requested frames
+      captured on every viewport. Two REAL findings fixed before commit:
+      (1) the handover velocity discontinuity (design finding → the derived
+      easing); (2) after "read as text" → Escape, focus returns to the "read
+      as text" button and the overlay's control-bar guard swallowed the NEXT
+      Escape — the intro could not be dismissed by keyboard from that state;
+      the guard now lets Escape through. Three HARNESS artifacts fixed too:
+      blocking DSF-2 screenshots stalled the sampler (a whole landscape finale
+      once fit into 2 samples) → frames are captured without awaiting; the
+      finale's wall time included screenshot latency → read on the animation
+      clock; the `line` frame was gated on a wall offset from t0 that the
+      blocked main thread blew at load → captured on the first phase-0 poll.
+      Screenshots in `design/verify/`.
 
 **Tie-ins to later milestones**
 - M2: project pages open as “landing views”; gallery filter as an orbit map.
@@ -440,4 +499,5 @@ stylized Mercury/Moon/Earth/Saturn/Europa set)
 | 2026-12-03 | v4 P4.4.2 CI deploy (run for `f89ff00`) + live verification | ✅ green — workflow ✓ incl. Pages deploy (run 47001922698: build 19 s, deploy 9 s). Live (cache-busted) root 200 → `index-CY6XCVqi.js` (**327,342 B = exact local match**) + `index-KG3aUmuR.css` (18,538 B); probes present: `translateY(-185%)` · `perspective:37vh` · `data-crawl` · `intro-crawl-mask` (live rule `linear-gradient(to top,black 25%,transparent 36%)` with `-webkit-` prefix) · `gtrd-intro-v1`; zero stale strings (`-160%` · `-170%` · `text-align-last` · `perspective:300px`); orrery chunk `OrreryBackground-BnKkEp1-.js` live byte-exact 587,344 B. Depth-travel crawl fully live on `/`. |
 | 2026-12-03 | v4 P4.4.3 crawl pacing + fade to the vanishing point + visitor controls — local gate + real-time browser verification | ✅ green — 0 TS errors · 24/24 tests (10 new: `introTiming` arithmetic — word count → 142 wpm pace, projection inverse, the four measured viewports, tall-viewport time cap, generated gradient monotonic) · build OK. Main bundle 327,342 → **333,924 B** (+6.6 kB: `IntroReader` + timing module + controls; gzip 109.8 kB); CSS 18,538 → **19,290 B**; orrery chunk byte-identical 587,344 B (hash-only). Browser proof: **64/64** — full real-time playbacks on desktop / mobile / tablet / landscape in parallel, one headless Chrome each (the first attempt used one browser with four tabs: the background tabs were throttled, `visibilityState` hidden and the animation clock frozen at 0 — those numbers were discarded, the harness now asserts 0 hidden samples), 250 ms line sampling, 17 controls checks. Two real bugs caught by the run and fixed before commit (`P` with a focused control; Escape after a footer replay). Measured numbers in the P4.4.3 block above. CI + live verification logged after push. |
 | 2026-12-03 | v4 P4.4.3 CI deploy (run for `0170b2b`) + live verification | ✅ green — workflow ✓ incl. Pages deploy (run 47101035610: build → legacy-pipeline wait → deploy; only the known Node 20 deprecation annotations). Live (cache-busted) root 200 → `index-gA2w5gkq.js` (**333,924 B = exact local match**) + `index-bRE-YB3o.css` (**19,290 B = exact local match**); probes present: `wordsPerMinute:142` · `fadeFromY:.65` · `fadeToY:.38` · `maxRecessionMs:6e4` · `data-intro-pause` · `data-intro-reader` · "replay the intro" · "read the intro" · "read as text" · "back to the crawl" · the overlay-scoped guard `[data-intro-phase] [data-intro-controls]` · `gtrd-intro-v1`; live CSS `crawl var(--crawl-ms,150s) linear forwards`; zero stale strings (`intro-crawl-mask` gone from JS and CSS — the gradient is generated inline); orrery chunk `OrreryBackground-B9lIM43G.js` live byte-exact 587,344 B. P4.4.3 fully live on `/`. |
+| 2026-12-03 | v4 P4.4.4 "The Curiosity Frontier" + cinematic finale — local gate + real-time browser verification | ✅ green — 0 TS errors · 26/26 tests (1 new: finale-easing handover continuity — the curve's initial slope × average finale speed = the crawl speed to 0.1 px/s on every viewport; the four viewport cases re-pinned to the MEASURED tracks 2064 / 2998 / 2384 / 2304 px and the derived totals 147.9 / 136.2 / 152.4 / 127.9 s) · build OK. Main bundle 333,924 → **336,077 B** (+2.2 kB: the 11-paragraph copy, phase 3 + the derived easing; gzip 110.5 kB); CSS 19,290 → **19,904 B** (`crawl-finale` + `crawl-finale-fade` keyframes); orrery chunk byte-identical 587,344 B (hash-only). Browser proof: **96/96** — full real-time playbacks on desktop / mobile / tablet / landscape in parallel, one headless Chrome each, through the finale into the live sky (45–46 finale samples per viewport), 17 controls + 7 finale-controls checks. The first run FAILed on: the tablet handover (×2.07 — a fixed finale easing cannot serve every viewport → now derived per viewport), the finale-Escape crash (a REAL bug: the control-bar guard swallowed Escape after the reader closed → fixed, harness check made non-crashing), and three harness artifacts (blocking DSF-2 screenshots stalled the sampler, the finale wall time included capture latency, the `line` capture gate → all fixed). Measured numbers in the P4.4.4 block above. CI + live verification logged after push. |
 

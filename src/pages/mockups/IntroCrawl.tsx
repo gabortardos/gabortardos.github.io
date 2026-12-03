@@ -4,27 +4,37 @@
 // and an inner text track that the `crawl` keyframes translate along the
 // plane's LOCAL axis towards the vanishing point, so every line genuinely
 // recedes in depth (shrinks, slows, converges). P4.4.2 fixed that geometry
-// (review of b30d71c). P4.4.3 (independent review of c48551e) fixes the PACING
-// and the DEPTH READ:
+// (review of b30d71c). P4.4.3 (independent review of c48551e) fixed the PACING
+// and the DEPTH READ; P4.4.4 replaces the narrative and gives the crawl a
+// dedicated cinematic ending:
 //   • the duration is no longer a constant. When phase 2 mounts the track is
 //     MEASURED and computeCrawlTiming() derives travel + duration from the
 //     actual word count, the track height and the viewport. introTiming.ts is
 //     the ONE configuration: the keyframes read it through --crawl-from /
-//     --crawl-to / --crawl-ms, the React phases through the same object. The
-//     narrative passes the foreground entry at ~140 words per minute, then the
-//     last paragraph visibly recedes into the fade band before the dissolve.
-//     Timing is LINEAR: constant speed along the plane, perspective alone
-//     slows it on screen.
+//     --crawl-pass / --crawl-to / --crawl-ms / --finale-ms, the React phases
+//     through the same object. The narrative passes the foreground entry at
+//     ~142 words per minute; timing is LINEAR: constant speed along the plane,
+//     perspective alone slows it on screen.
+//   • phase 3 = THE FINALE. The linear crawl ends the moment the closing
+//     sentence ("Welcome to my universe.") has left the reading band at the
+//     normal pace (animationend of `crawl`). The track then switches to the
+//     `crawl-finale` animation, whose 0% is exactly where `crawl` stopped:
+//     ~10 s of smooth acceleration up the plane while the text fades to 0.
+//     Pause (animation-play-state), read-as-text and skip all remain valid.
+//     The old time-capped recession (≤60 s, the last line still ~90% opaque
+//     when the dissolve began) is gone.
+//   • title card: the wordmark is primary; "EPISODE IV" (mono kicker) and
+//     "THE CURIOSITY FRONTIER" (serif italic, the hero's accent face) are the
+//     secondary hierarchy. It dissolves OVER the crawl's first line
+//     (AnimatePresence exit); a 1.5s dissolve into the portfolio.
 //   • the fade band is generated from the same config — opaque through the
 //     readable foreground, a long eased ramp to the vanishing point (38% of
 //     the height on every device), so distant lines stay faintly visible.
-//   • the title card dissolves OVER the crawl's first line (AnimatePresence
-//     exit); longer line/title holds; a 1.5s dissolve into the portfolio.
 //   • controls: skip (click/tap, Esc/Enter/Space, the chip), pause/resume
 //     (button or P), read as static text (IntroReader), explicit replay from
 //     the site footer (`replay` prop; the once-per-session guard is otherwise
 //     read once at mount). Never plays under prefers-reduced-motion.
-// Copy lives in orrery/system.ts (`intro`) — data-only.
+// Copy lives in orrery/system.ts (`intro`) — data-only, owner-approved.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AnimationEvent as ReactAnimationEvent, CSSProperties } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -35,6 +45,8 @@ import IntroReader from './IntroReader';
 const SEEN_KEY = 'gtrd-intro-v1'; // session-scoped replay guard
 const CHIP =
   'cursor-pointer rounded-full border border-white/15 bg-[#070b18]/80 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.25em] text-[#9aa3b8] backdrop-blur transition-colors hover:text-white';
+/** 0 blue line · 1 title card · 2 linear crawl · 3 the finale (recession + fade) */
+type IntroPhase = 0 | 1 | 2 | 3;
 
 function hasSeen(): boolean {
   try {
@@ -55,8 +67,9 @@ function markSeen(): void {
 /** one human-readable line with the derived numbers — for the DOM, the harness and the owner */
 function describeTiming(t: CrawlTiming): string {
   const passage = (t.passageMs / 1000).toFixed(1);
-  const recede = ((t.totalMs - t.passageMs) / 1000).toFixed(1);
-  return `${t.words} words @ ${t.wordsPerMinute} wpm = ${passage}s passage + ${recede}s recession · track ${Math.round(
+  const exit = (t.exitMs / 1000).toFixed(1);
+  const finale = (t.finaleMs / 1000).toFixed(1);
+  return `${t.words} words @ ${t.wordsPerMinute} wpm = ${passage}s passage + ${exit}s exit + ${finale}s finale · track ${Math.round(
     t.trackHeight,
   )}px · viewport ${t.viewportHeight}px`;
 }
@@ -72,7 +85,7 @@ export default function IntroCrawl({ replay = false, onDone }: IntroCrawlProps) 
   // the replay decision is read once at mount — replaying belongs to a reload
   // (or to the explicit footer control, which passes `replay`)
   const [playing] = useState(() => replay || !hasSeen());
-  const [phase, setPhase] = useState<0 | 1 | 2>(0);
+  const [phase, setPhase] = useState<IntroPhase>(0);
   const [leaving, setLeaving] = useState(false);
   const [paused, setPaused] = useState(false);
   const [reading, setReading] = useState(false);
@@ -98,7 +111,8 @@ export default function IntroCrawl({ replay = false, onDone }: IntroCrawlProps) 
   }, [reduced, playing, onDone]);
 
   // phases 0 → 1 → 2 run on timers fed by the one timing config; the crawl
-  // ends itself (animationend on the track — which a pause simply delays)
+  // ends itself (animationend on the track — which a pause simply delays) by
+  // entering phase 3, and the finale's animationend finishes the overlay.
   useEffect(() => {
     if (reduced || !playing || leaving) return;
     if (phase === 0) {
@@ -132,7 +146,7 @@ export default function IntroCrawl({ replay = false, onDone }: IntroCrawlProps) 
     if (phase === 2) measure();
   }, [phase, measure]);
   useEffect(() => {
-    if (phase !== 2) return;
+    if (phase < 2) return;
     let raf = 0;
     let alive = true;
     const onResize = (): void => {
@@ -153,8 +167,11 @@ export default function IntroCrawl({ replay = false, onDone }: IntroCrawlProps) 
   }, [phase, measure]);
 
   // skip: any click/tap or the usual keys, at any moment — but never from
-  // inside a control bar OF THIS OVERLAY (its buttons own their pointer +
-  // keys) and never while the reader is up (it has its own Escape handling).
+  // inside a control bar OF THIS OVERLAY (its buttons own their pointer + the
+  // keys that activate them: Space/Enter) and never while the reader is up
+  // (it has its own Escape handling). Escape is the exception: no button gives
+  // it a meaning, and after the reader closes, focus is back on "read as
+  // text" — the next Escape must still dismiss the intro (P4.4.4 harness).
   // Scoped to the overlay on purpose: the site footer wraps its replay/read
   // links in data-intro-controls too, and a focused footer button must not
   // swallow Escape right after "replay the intro".
@@ -168,11 +185,11 @@ export default function IntroCrawl({ replay = false, onDone }: IntroCrawlProps) 
     const onKey = (e: KeyboardEvent): void => {
       // P is never a button key, so it toggles from anywhere — even with a
       // control focused (the guard below is for Space/Enter on the buttons)
-      if ((e.key === 'p' || e.key === 'P') && phase === 2) {
+      if ((e.key === 'p' || e.key === 'P') && phase >= 2) {
         setPaused((p) => !p);
         return;
       }
-      if (inControls(e.target)) return;
+      if (inControls(e.target) && e.key !== 'Escape') return;
       if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         finish();
@@ -190,19 +207,28 @@ export default function IntroCrawl({ replay = false, onDone }: IntroCrawlProps) 
 
   const mask = crawlMaskGradient();
   const maskStyle: CSSProperties = { WebkitMaskImage: mask, maskImage: mask };
-  // the keyframes' endpoints + duration — the only place the CSS learns them.
+  // the keyframes' endpoints + durations — the only place the CSS learns them.
   // paused = animation-play-state, so the track resumes from the same instant
+  // (in phase 2 AND in the finale). `crawl` runs --crawl-from → --crawl-pass;
+  // `crawl-finale` picks up at --crawl-pass, at the crawl's own pace (its
+  // easing is derived per viewport: --finale-ease) and ends at --crawl-to.
   const trackStyle = timing
     ? ({
         '--crawl-from': `${-timing.startPx}px`,
+        '--crawl-pass': `${-(timing.startPx + timing.linearPx)}px`,
         '--crawl-to': `${-(timing.startPx + timing.travelPx)}px`,
-        '--crawl-ms': `${timing.totalMs}ms`,
+        '--crawl-ms': `${timing.linearMs}ms`,
+        '--finale-ms': `${timing.finaleMs}ms`,
+        '--finale-ease': timing.finaleEase,
         animationPlayState: paused || reading ? 'paused' : 'running',
       } as CSSProperties)
     : undefined;
+  // the linear crawl ending = the closing sentence has left the reading band →
+  // the finale; the finale ending → the overlay dissolves into the portfolio
   const onCrawlEnd = (e: ReactAnimationEvent<HTMLDivElement>): void => {
-    if (e.target !== e.currentTarget || e.animationName !== 'crawl') return;
-    finish();
+    if (e.target !== e.currentTarget) return;
+    if (e.animationName === 'crawl' && phase === 2) setPhase(3);
+    else if (e.animationName === 'crawl-finale') finish();
   };
 
   return (
@@ -244,7 +270,10 @@ export default function IntroCrawl({ replay = false, onDone }: IntroCrawlProps) 
 
         {/* phase 1 — the title card. P4.4.3: it no longer fades itself out —
             when phase 2 starts it EXITS over 0.9s while the crawl's first line
-            is already rising underneath: no empty screen between the two. */}
+            is already rising underneath: no empty screen between the two.
+            P4.4.4 hierarchy: EPISODE IV (mono kicker) → the wordmark (primary,
+            outlined, no glow) → THE CURIOSITY FRONTIER (serif italic — the
+            same accent face the hero uses for "creations"). */}
         <AnimatePresence>
           {phase === 1 && (
             <motion.div
@@ -256,6 +285,7 @@ export default function IntroCrawl({ replay = false, onDone }: IntroCrawlProps) 
               transition={{ duration: INTRO_TIMING.titleMs / 1000, times: [0, 0.2, 1], ease: 'easeInOut' }}
             >
               <motion.p
+                data-intro-episode
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.15, duration: 0.6 }}
@@ -264,6 +294,7 @@ export default function IntroCrawl({ replay = false, onDone }: IntroCrawlProps) 
                 {intro.episode}
               </motion.p>
               <motion.h1
+                data-intro-title
                 initial={{ opacity: 0, rotateX: 45, scale: 0.92 }}
                 animate={{ opacity: 1, rotateX: 0, scale: 1 }}
                 transition={{ delay: 0.3, duration: 1.4, ease: 'easeOut' }}
@@ -272,21 +303,31 @@ export default function IntroCrawl({ replay = false, onDone }: IntroCrawlProps) 
               >
                 {intro.title}
               </motion.h1>
+              <motion.p
+                data-intro-episode-title
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.9, duration: 1.1, ease: 'easeOut' }}
+                className="mt-6 text-center font-serif text-2xl font-normal italic tracking-wide text-[#ffd9a0] sm:text-3xl lg:text-4xl"
+              >
+                {intro.episodeTitle}
+              </motion.p>
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* phase 2 — the crawl, the P4.4.2 layering (review of b30d71c): a
+        {/* phases 2 + 3 — the crawl, the P4.4.2 layering (review of b30d71c): a
             STATIONARY perspective viewport that also carries the generated
             screen-space mask; inside it a FIXED rotateX(45deg) plane about its
             bottom edge (the near edge); inside that the only moving part — the
             track, starting at the near edge (top-full) and translated along the
-            plane's LOCAL axis by the `crawl` keyframes. The first line starts
-            startVh above the near edge, so it is already fully in view while the
-            title dissolves. The plane deliberately has NO overflow clip: its own
-            top edge projects to ~59% of the height, which would cut the text
-            off in the middle of the fade band (the stage clips the near edge). */}
-        {phase === 2 && (
+            plane's LOCAL axis by the `crawl` keyframes, then by `crawl-finale`.
+            The first line starts startVh above the near edge, so it is already
+            fully in view while the title dissolves. The plane deliberately has
+            NO overflow clip: its own top edge projects to ~59% of the height,
+            which would cut the text off in the middle of the fade band (the
+            stage clips the near edge). */}
+        {phase >= 2 && (
           <div
             data-crawl-stage
             className="intro-crawl-stage absolute inset-0 overflow-hidden"
@@ -300,21 +341,36 @@ export default function IntroCrawl({ replay = false, onDone }: IntroCrawlProps) 
               <div
                 ref={trackRef}
                 data-crawl-track
-                className="intro-crawl-track animate-crawl absolute inset-x-0 top-full will-change-transform"
+                data-intro-finale={phase === 3 ? '' : undefined}
+                className={`intro-crawl-track absolute inset-x-0 top-full will-change-transform ${
+                  phase === 3 ? 'animate-crawl-finale' : 'animate-crawl'
+                }`}
                 style={trackStyle}
                 onAnimationEnd={onCrawlEnd}
               >
                 <div className="intro-crawl-text mx-auto w-[88%] max-w-4xl text-left font-display text-2xl font-semibold leading-relaxed text-[#ffd9a0] sm:text-justify sm:text-3xl md:text-4xl">
-                  {intro.paragraphs.map((text: string, i: number) => (
-                    <p
-                      key={i}
-                      data-crawl={`p${i + 1}`}
-                      data-crawl-paragraph={i + 1}
-                      className={i < intro.paragraphs.length - 1 ? 'mb-10 sm:mb-12' : undefined}
-                    >
-                      {text}
-                    </p>
-                  ))}
+                  {intro.paragraphs.map((text: string, i: number) => {
+                    const closing = i === intro.paragraphs.length - 1;
+                    return (
+                      <p
+                        key={i}
+                        data-crawl={`p${i + 1}`}
+                        data-crawl-paragraph={i + 1}
+                        data-crawl-closing={closing || undefined}
+                        className={
+                          closing
+                            ? // the closing statement: a beat of space, then the
+                              // hero's accent face — subtle, no extra decoration
+                              'mt-16 text-left font-serif text-2xl font-normal italic leading-snug tracking-normal sm:mt-24 sm:text-4xl md:text-5xl'
+                            : // eleven paragraphs: a tighter rhythm than three
+                              // long ones, so no gap reads as an empty wait
+                              'mb-8 sm:mb-10'
+                        }
+                      >
+                        {text}
+                      </p>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -323,13 +379,13 @@ export default function IntroCrawl({ replay = false, onDone }: IntroCrawlProps) 
 
         {/* P4.4.3 visitor controls — unobtrusive, but never captured by the
             global skip listeners (data-intro-controls is excluded there, and
-            pointerdown is stopped at the bar itself). */}
+            pointerdown is stopped at the bar itself). Valid through the finale. */}
         <div
           data-intro-controls
           className="absolute right-4 top-4 z-10 flex flex-wrap items-center gap-2"
           onPointerDown={(e) => e.stopPropagation()}
         >
-          {phase === 2 && (
+          {phase >= 2 && (
             <>
               <button type="button" data-intro-pause className={CHIP} onClick={() => setPaused((p) => !p)}>
                 {paused ? '▸ resume' : '❚❚ pause'}
@@ -347,7 +403,7 @@ export default function IntroCrawl({ replay = false, onDone }: IntroCrawlProps) 
         {/* reading the crawl as static text: the animation is held while the
             reader is open and continues from the same instant on resume */}
         <AnimatePresence>
-          {phase === 2 && reading && (
+          {phase >= 2 && reading && (
             <IntroReader key="intro-reader" variant="crawl" onClose={finish} onResume={() => setReading(false)} />
           )}
         </AnimatePresence>
@@ -358,6 +414,7 @@ export default function IntroCrawl({ replay = false, onDone }: IntroCrawlProps) 
         <p>{intro.line}</p>
         <p>{intro.episode}</p>
         <h2>{intro.title}</h2>
+        <p>{intro.episodeTitle}</p>
         {intro.paragraphs.map((text: string, i: number) => (
           <p key={i}>{text}</p>
         ))}

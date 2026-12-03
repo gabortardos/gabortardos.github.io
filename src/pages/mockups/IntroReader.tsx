@@ -3,8 +3,10 @@
 // top; "back to the crawl" resumes exactly where it was) and from the site
 // footer ("read the intro" — and the ONLY intro offered under
 // prefers-reduced-motion, where the animation never plays). Same starfield,
-// same blue line / episode kicker / warm-gold wordmark and paragraphs as the
-// crawl, so the identity is continuous — just readable at the visitor's pace.
+// same blue line / episode kicker / warm-gold wordmark / episode subtitle and
+// paragraphs as the crawl, so the identity is continuous — just readable at
+// the visitor's pace. P4.4.4: the closing statement carries the crawl's
+// emphasis (a beat of space + the serif-italic accent face).
 import { useEffect } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { intro } from './orrery/system';
@@ -77,10 +79,22 @@ export default function IntroReader({
           <h2 className="mt-4 font-display text-3xl font-bold uppercase leading-none tracking-tight text-[#ffd9a0] sm:text-5xl">
             {intro.title}
           </h2>
+          {/* P4.4.4: the episode subtitle — the title card's secondary line, same hierarchy as the crawl */}
+          <p className="mt-3 font-serif text-2xl font-normal italic tracking-wide text-[#ffd9a0] sm:text-3xl">
+            {intro.episodeTitle}
+          </p>
         </header>
         <div className="mt-10 space-y-6 font-display text-lg font-medium leading-relaxed text-[#ffd9a0] sm:text-xl sm:leading-8">
           {intro.paragraphs.map((p, i) => (
-            <p key={i} data-crawl-text={`p${i + 1}`}>
+            <p
+              key={i}
+              data-crawl-text={`p${i + 1}`}
+              data-crawl-closing={i === intro.paragraphs.length - 1 || undefined}
+              className={
+                // the closing statement gets the same beat of space + accent face as in the crawl
+                i === intro.paragraphs.length - 1 ? '!mt-14 font-serif text-2xl font-normal italic tracking-normal sm:text-3xl' : undefined
+              }
+            >
               {p}
             </p>
           ))}

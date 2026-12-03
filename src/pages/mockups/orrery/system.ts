@@ -537,30 +537,43 @@ export const contentPlanets = system.planets.filter((p) => !p.scenic);
 // ---------------------------------------------------------------------------
 // P4.4 (owner request): the Star-Wars-style opening crawl — the arrival
 // experience on `/`. Copy lives here, data-only, so it can be re-authored
-// in one place (e.g. by "a model that knows the owner better") without
-// touching the animation in ./IntroCrawl.
+// in one place without touching the animation in ./IntroCrawl.
+// P4.4.4: "The Curiosity Frontier" — the owner-approved narrative, verbatim.
+// The animated crawl, the static reader, the footer replay and the assistive
+// (sr-only) representation all read this one object.
 // ---------------------------------------------------------------------------
 export interface IntroSpec {
   /** the small blue line that fades in before the title */
   line: string;
-  /** the episode joke, small caps above the wordmark */
+  /** the episode kicker, small caps above the wordmark */
   episode: string;
-  /** the title-card wordmark (rendered outlined + uppercase) */
+  /** the title-card wordmark (rendered outlined + uppercase) — the primary identity */
   title: string;
-  /** the crawl paragraphs, in scroll order */
+  /** the episode subtitle under the wordmark — the secondary line of the title card */
+  episodeTitle: string;
+  /** the crawl paragraphs, in scroll order; the LAST one is the closing statement */
   paragraphs: string[];
   /** the skip control label */
   skip: string;
 }
 
 export const intro: IntroSpec = {
-  line: 'Not so long ago, in a workshop not so far away…',
-  episode: 'Episode IV — The Brainstorm Awakens',
-  title: 'Gábor’s Creations',
+  line: 'Not so long ago, in a mind not so far away…',
+  episode: 'EPISODE IV',
+  title: 'GÁBOR’S CREATIONS',
+  episodeTitle: 'THE CURIOSITY FRONTIER',
   paragraphs: [
-    'It is a period of rapid change. Machines write, speak, compose and reason — and one man in Germany refuses to watch it happen from the shore. AI is his passion and his interest: loved, studied and navigated for the fun of it, because in a world moving this fast, the only way to stay on top is to keep learning where the change arrives — tech and AI.',
-    'Like the models he plays with, he updates every day, every week, every month. That is why nothing here is ever really “finished”: the moment a project works, something newer and more complex appears on the horizon, and off he goes. The unfinished state is not neglect — it is the living edge of curiosity.',
-    'Nobody pays for any of this. It is a hobby — a playground for learning, laughter and experiments, an ongoing brainstorm between a man and his machines. If you came hunting for a polished corporate portfolio and cannot accept half-built stars, this galaxy is not for you. But if you are curious: look around, ask anything — he loves to show, explain and talk. The sky is live. Welcome aboard.',
+    'Somewhere between human imagination and artificial intelligence, my ideas are taking shape.',
+    'I am driven not by a grand business plan, but by an incurable curiosity and a rather dangerous question: what if?',
+    'As artificial intelligence evolves, so do I. Every discovery opens another door, every project inspires another experiment, and every new idea threatens the survival of my already questionable sleep schedule.',
+    'I’ve built AI-powered automation systems, intelligent assistants, interactive solar system experiences, digital games and experimented with AI-generated art, music and storytelling. Ideas that once seemed beyond my technical abilities are becoming tangible creations.',
+    'But technology evolves at a ridiculous speed. By the time I solve one challenge, new possibilities emerge, my ambitions grow, and yesterday’s development plan occasionally becomes today’s archaeological discovery.',
+    'That is why some of my projects remain unfinished. My primary mission is to explore, experiment and learn. Sometimes the knowledge gained from a project is more valuable than completing the project itself.',
+    'When the mission is to deliver a finished, reliable and maintained product, however, that is exactly what I do. Different missions, different objectives.',
+    'This is my personal playground, my laboratory and an ongoing brainstorm between me and my machines.',
+    'There is no final destination, no shortage of ideas, and apparently no emergency brake on my curiosity.',
+    'So, curious traveller, look around, explore my creations, ask questions and share your thoughts. I am always happy to talk about what I build, what I learn and what might come next.',
+    'Welcome to my universe.',
   ],
   skip: 'skip intro',
 };

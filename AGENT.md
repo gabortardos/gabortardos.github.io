@@ -482,6 +482,33 @@ creator, multiple AI collaborators. Use tastefully if the owner likes it.
   decision pending, deliberately unchanged): the fixed 44s makes mobile (~43
   lines, ≈1 line/s) read far faster than desktop (~18 lines, ≈10 s per line) —
   candidates: longer `CRAWL_MS` on small screens, or shorter mobile copy.
+- **P4.4.3 + P4.4.4 (2026-12-03) — derived timing, controls, the finale. The
+  bullets above are the HISTORY; this is the present:** duration and easing are
+  no longer constants. `src/pages/mockups/introTiming.ts` (`INTRO_TIMING` +
+  `computeCrawlTiming`) derives everything per viewport from the word count,
+  the MEASURED track height and the viewport height: passage (words / 142 wpm)
+  → exit (same speed, until the closing sentence has crossed the reading band)
+  → a fixed 10 s finale whose easing is DERIVED (`--finale-ease`: the curve's
+  initial slope = the crawl's pace, so the handover is velocity-continuous on
+  any track/viewport — never hardcode a finale curve again). Endpoints +
+  durations are CSS variables (`--crawl-from / --crawl-pass / --crawl-to /
+  --crawl-ms / --finale-ms`); the tailwind keyframes (`crawl`, `crawl-finale`,
+  `crawl-finale-fade`) are just those variables. The mask gradient is
+  generated from the same numbers (no `.intro-crawl-mask`). Copy = `intro` at
+  the end of system.ts — the owner-approved "The Curiosity Frontier"
+  narrative, verbatim (11 paragraphs; the LAST one is the closing statement
+  the finale carries away). Controls (`data-intro-controls`): pause / `P`,
+  "read as text" → `IntroReader` (holds the crawl, also during the finale),
+  skip; footer replay + "read the intro". `introTiming.test.ts` pins the
+  arithmetic incl. the measured track heights per viewport — re-pin them (and
+  re-run the harness) after ANY copy, font or layout change to the crawl.
+  Proof harness `design/verify-crawl.mjs` (96/96): frames are captured
+  WITHOUT blocking the sampler (awaiting a DSF-2 screenshot stalled it); the
+  finale's wall time is read on the animation clock. Lesson (real bug): a
+  keydown guard scoped to "focus inside a control bar" must let Escape
+  through — after the reader closes, focus returns to its button and the
+  overlay otherwise cannot be dismissed by keyboard.
+
 
 ## Resume protocol for a new agent session
 

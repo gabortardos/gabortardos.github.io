@@ -132,26 +132,39 @@ describe('orrery system — moon micropage data', () => {
   });
 });
 
-// P4.4: the opening-crawl intro — copy lives in system.ts so the owner can
-// re-author it in one place (e.g. "a model that knows him better"); the
-// IntroCrawl component only animates whatever is here.
+// P4.4 + P4.4.4: the opening-crawl intro — copy lives in system.ts so the owner can
+// re-author it in one place; the IntroCrawl component only animates whatever is
+// here. P4.4.4 ships the owner-approved "The Curiosity Frontier" narrative
+// verbatim: a Star-Wars-style episode card (kicker + wordmark + episode
+// subtitle) and eleven short crawl paragraphs ending on a closing invitation.
 describe('intro crawl script', () => {
-  it('ships a complete script — blue line, episode kicker, title and a skippable crawl', () => {
-    expect(intro.line.length).toBeGreaterThan(15);
+  it('ships the title card — blue line, EPISODE IV kicker, wordmark and the episode subtitle', () => {
+    expect(intro.line).toBe('Not so long ago, in a mind not so far away…');
+    expect(intro.episode).toBe('EPISODE IV');
+    expect(intro.title).toBe('GÁBOR’S CREATIONS');
     expect(intro.title.toLowerCase()).toContain('gábor');
-    expect(intro.episode.toLowerCase()).toContain('brainstorm');
+    expect(intro.episodeTitle).toBe('THE CURIOSITY FRONTIER');
     expect(intro.skip.toLowerCase()).toContain('skip');
-    expect(intro.paragraphs.length).toBeGreaterThanOrEqual(3);
-    intro.paragraphs.forEach((p) => expect(p.length).toBeGreaterThan(120));
   });
 
-  it('tells the owner’s actual story — passion, unfinished-by-design, hobby honesty', () => {
+  it('ships eleven crawl paragraphs, the last one the closing invitation', () => {
+    expect(intro.paragraphs).toHaveLength(11);
+    expect(intro.paragraphs[intro.paragraphs.length - 1]).toBe('Welcome to my universe.');
+    // the ten narrative paragraphs are full sentences, not fragments
+    intro.paragraphs.slice(0, -1).forEach((p) => expect(p.length).toBeGreaterThan(80));
+    // no retired P4.4.3 manifesto copy survives
+    expect(intro.paragraphs.join(' ')).not.toMatch(/not for you|Germany/i);
+  });
+
+  it('tells the owner’s actual story — curiosity over business plans, unfinished-by-design, delivery when asked, AI as the medium', () => {
     const all = intro.paragraphs.join(' ').toLowerCase();
-    expect(all).toContain('passion');
-    expect(all).toContain('germany');
-    expect(all).toContain('finished');
-    expect(all).toContain('hobby');
+    expect(all).toContain('curiosity');
+    expect(all).toContain('what if?');
+    expect(all).toContain('artificial intelligence');
+    expect(all).toContain('unfinished');
+    expect(all).toContain('playground');
     expect(all).toContain('brainstorm');
-    expect(all).toContain('not for you');
+    expect(all).toContain('finished, reliable and maintained product');
+    expect(all).toContain('sleep schedule'); // the self-irony the owner kept
   });
 });
