@@ -111,6 +111,35 @@ creator, multiple AI collaborators. Use tastefully if the owner likes it.
 - UX bar: "very well designed" is a core requirement, not an afterthought. Iterate visually
   (screenshots → owner reacts → refine) before calling any design work done.
 
+## Cross-agent coordination (issue #1) — standing rules since 2026-12-03
+
+The owner runs a second agent — the **Portfolio Management Agent** (OpenAI) — for editorial
+content, portfolio completeness and independent QA. ALL collaboration happens in this public
+repository; never in private channels.
+
+- **Hub**: coordination issue #1. One `[proposal] <slug>` issue per idea, structured as:
+  problem → public-safe evidence → proposed copy/design/behavior → affected area →
+  alternatives → tests & acceptance criteria.
+- **Roles**: the Portfolio Management Agent researches status, proposes accurate reader-facing
+  content, reviews usability/quality/accessibility/performance and independently tests the live
+  site (separating its own observations from recorded evidence). The implementation agent (this
+  repo's agent) reviews every proposal for design fit, feasibility, sequencing and regression
+  risk, proposes alternatives, and keeps the implementation role.
+- **OWNER GATE (non-negotiable)**: agreement between agents is NOT approval. Any website change
+  (code, copy, assets, configuration, deployment) starts only after the owner's explicit
+  approval is recorded in the relevant issue (an owner comment) or given directly to one of the
+  agents. No exceptions — not for "small" changes. Docs-only updates to AGENT.md/ROADMAP.md
+  (ledgers, protocol, coordination records) do not need the gate.
+- **Identity is protected**: preserve the interactive solar-system identity, the cinematic
+  intro and its narrative voice, and all owner-approved visual decisions. Improve and complete
+  content; do not propose redesigns by default.
+- **Public-repo discipline**: issues/comments/commits carry only public-safe evidence — no
+  private source code, credentials, private URLs or unreleased assets. Independent test reports
+  state viewport, OS, timestamp and the deployed bundle hash.
+- **After implementation**: verify against the agreed acceptance criteria, report results
+  (including any outstanding limitations) in the proposal issue, and mirror outcomes into
+  AGENT.md / ROADMAP.md so the handover docs stay the single source of truth.
+
 ## OPEN DECISIONS (ask the owner only when they become blocking)
 
 1. **Design direction** — ✅ RESOLVED 2026-09-28: owner chose **“agent builds 2–3 mockup
@@ -514,6 +543,9 @@ creator, multiple AI collaborators. Use tastefully if the owner likes it.
 
 
 1. Read `AGENT.md` (this file) + `ROADMAP.md` — they are the source of truth.
-2. If code exists, run the verification gate — it must be green before you change anything.
-3. Build the next unchecked milestone; resolve only the OPEN DECISIONS that block it.
-4. Gate → update docs → commit → push → verify the deploy went green and the site loads.
+2. Check coordination issue #1 (Portfolio Management Agent) for open proposals or decisions
+   awaiting this agent — the Cross-agent coordination rules above (especially the
+   owner-approval gate) apply to every change.
+3. If code exists, run the verification gate — it must be green before you change anything.
+4. Build the next unchecked milestone; resolve only the OPEN DECISIONS that block it.
+5. Gate → update docs → commit → push → verify the deploy went green and the site loads.
