@@ -30,3 +30,13 @@ body {
     radial-gradient(1.5px 1.5px at 130px 320px, rgba(255, 255, 255, 0.75), transparent);
   background-size: 560px 560px;
 }
+
+/* P4.4.2 intro crawl — the distant text fades into space. The mask sits on the
+   STATIONARY perspective viewport (screen space), never on the moving track, so
+   the fade line stays put while the text recedes through it: fully visible up
+   to 25% of the viewport height, gone from 36% — where the 45deg projection has
+   already shrunk a line to ~40% and it is crawling towards the vanishing point. */
+.intro-crawl-mask {
+  -webkit-mask-image: linear-gradient(to top, black 25%, transparent 36%);
+  mask-image: linear-gradient(to top, black 25%, transparent 36%);
+}

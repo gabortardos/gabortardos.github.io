@@ -308,6 +308,38 @@ stylized Mercury/Moon/Earth/Saturn/Europa set)
       (22s → **44s**, `CRAWL_MS` kept in sync). These are owner-taste constants,
       not physics: angle/perspective = IntroCrawl phase-2 classes, speed =
       `crawl` animation + `CRAWL_MS` (must stay in sync). Gate green, 14/14.
+- [x] P4.4.2 Crawl depth-travel fix (independent review of `b30d71c`, 2026-12-03):
+      the review measured that P4.4/P4.4.1 only LOOKED 3D — the `top: 100% →
+      −170%` slide moved the tilted block in screen space, so every line kept its
+      projected width while rising (no shrink, no deceleration, no convergence).
+      Rebuilt as genuine depth travel: STATIONARY viewport `[perspective:37vh]
+      [perspective-origin:50%_75%]` + `.intro-crawl-mask` (screen-space fade, fully
+      visible to 25% of the height, gone from 36%) → STATIONARY `rotateX(45deg)`
+      plane about its bottom edge, `overflow-hidden` so lines enter at the bottom
+      edge at scale 1 and nothing near/behind the camera is painted → inner track
+      = the ONLY moving part (`animate-crawl`, `translateY(0 → −185%)` along the
+      plane's LOCAL axis; 44s linear unchanged). For a 45° plane the vanishing
+      point sits d·cot(45°) = d above the perspective origin → 37vh + 75% origin =
+      38% viewport height on EVERY device (the fixed 300px let it drift). Wider
+      form per the owner's "too thin" note: `w-[88%] max-w-4xl`, type 24/30/36px
+      (was 18/20/21), justified from `sm:` up, ragged-right on phones. Narrative
+      copy, line → title sequence, starfield, skip, `gtrd-intro-v1` guard, reduced
+      motion and `CRAWL_MS` untouched — 14/14. PROOF, not build-only:
+      `design/verify-crawl.mjs` (gitignored) drives the system Chrome over CDP
+      against `vite preview` and, per viewport (1440×900 · 390×844 · 844×390), tags
+      the SAME first line of p1 and samples its rect at t = 2/8/14/41 s: width
+      strictly decreasing (desktop 126.7 → 81.7 → 58.8 → 25.8 px · mobile 54.7 →
+      29.7 → 20.4 → 8.4 · landscape 107.9 → 47.8 → 30.4 → 11.3), rise decelerating
+      over equal 6 s gaps (135 vs 77 px on desktop), both edges converging on the
+      centre, final paragraph above the fade line at 41 s (545 < 576 px), ≥16 px
+      projected foreground type, Esc skip + session guard + no replay +
+      reduced-motion → 25/25. First run FAILED 3 checks → two corrections → retest
+      green: travel −160% → −185% (last paragraph was still 18 px inside the fade
+      band at 41 s) and the plane clip (a line sat at the camera plane on
+      landscape). Screenshots in `design/verify/`. TRADE-OFF flagged, not changed:
+      at the fixed 44 s the mobile track is ~43 lines (≈1 line/s entering, ≈6 s
+      readable each) vs ≈18 lines on desktop (≈10 s each) — a longer mobile
+      duration / shorter mobile copy is an owner decision.
 
 **Tie-ins to later milestones**
 - M2: project pages open as “landing views”; gallery filter as an orbit map.
@@ -354,4 +386,5 @@ stylized Mercury/Moon/Earth/Saturn/Europa set)
 | 2026-10-21 | v4 P4.4 CI deploy (run for `29151b9`) + live verification | ✅ green — workflow ✓ incl. Pages deploy; live (cache-busted) root 200 → `index-rnwfsZQI.js` (**327,367 B = exact local match**) carrying all crawl probes ("Not so long ago" · "workshop not so far away" · "Brainstorm Awakens" · "skip intro") with zero Ignition strings; orrery chunk live byte-exact 587,344 B. P4.4 fully live on `/`. |
 | 2026-10-21 | v4 P4.4.1 crawl tuning (45° tilt + half speed) — local gate | ✅ green — 0 TS errors · 14/14 tests · build OK. Main bundle 327,367 → **327,396 B** (+29 B: constants/classes only); orrery chunk same 587,344 B (hash-only change). Geometry: rotateX 22°→45°, perspective 400→300px, perspective-origin 50% 38% (film-style recede); speed 22s→44s with `CRAWL_MS` in sync. CI + live verification logged after push. |
 | 2026-10-21 | v4 P4.4.1 CI deploy (run for `a6acf87`) + live verification | ✅ green — workflow ✓ incl. Pages deploy; live (cache-busted) root 200 → `index-q1RqHqCb.js` (**327,396 B = exact local match**) with all three geometry probes present (`rotateX(45deg)` · `perspective-origin:50%_38%` · `perspective:300px`); orrery chunk live byte-exact 587,344 B. Tuned crawl fully live on `/`. |
+| 2026-12-03 | v4 P4.4.2 crawl depth-travel fix (review of `b30d71c`) — local gate + browser geometry verification | ✅ green — 0 TS errors · 14/14 tests · build OK. Main bundle 327,396 → **327,342 B** (−54 B); CSS 18,538 B; orrery chunk byte-identical 587,344 B (hash-only). Browser proof (Chrome over CDP vs `vite preview`): **25/25** — same-line projected width strictly decreasing on desktop 126.7 → 81.7 → 58.8 → 25.8 px / mobile 54.7 → 29.7 → 20.4 → 8.4 / landscape 107.9 → 47.8 → 30.4 → 11.3; decelerating rise (135 vs 77 px); converging edges; final paragraph above the fade line at 41 s (desktop 545 < 576 px); Esc skip + session guard + no replay + reduced motion. First run 3 FAIL → −185% travel + plane clip → retest green. CI + live verification logged after push. |
 

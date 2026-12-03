@@ -1,8 +1,12 @@
 // P4.4 (owner request): the Star-Wars-style opening crawl — the arrival
-// experience on `/`. The classic technique is pure CSS 3D: a perspective
-// viewport, a rotateX-tilted plane (transform-origin at its bottom edge) and
-// the `crawl` keyframes travelling it from below the fold into the vanishing
-// point. Replaces the old 2.4s Ignition overlay under the same onDone
+// experience on `/`. The film-accurate technique is pure CSS 3D in three
+// layers: a STATIONARY perspective viewport, a FIXED rotateX(45deg) plane
+// (transform-origin at its bottom edge) and an inner text track whose
+// `crawl` keyframes translate it along the plane's LOCAL axis from below the
+// near edge towards the vanishing point — so every line genuinely recedes in
+// depth (shrinks, slows, converges) instead of the whole block sliding in
+// screen space (the P4.4.2 fix: a `top`-slide keeps each line's width).
+// Replaces the old 2.4s Ignition overlay under the same onDone
 // contract, so the hero reveal below is untouched. Plays once per browser
 // session (sessionStorage guard), is skippable at any moment (click/tap,
 // Esc/Enter/Space, or the chip), and never plays under prefers-reduced-motion.
@@ -150,23 +154,36 @@ export default function IntroCrawl({ onDone }: { onDone: () => void }) {
         </motion.div>
       )}
 
-      {/* phase 2 — the crawl: a rotateX plane inside a perspective viewport,
-          emerging from the dark band at the bottom */}
+      {/* phase 2 — the crawl (P4.4.2 architecture, three layers):
+          1. the perspective viewport — STATIONARY, clipped, and masked so the
+             distant text fades into space where the lines converge;
+          2. the tilted plane — STATIONARY rotateX(45deg) about its bottom edge;
+          3. the inner track — the ONLY moving part. It starts below the near
+             edge (`top-full`) and the `crawl` keyframes translate it along the
+             plane's LOCAL axis, so each line enters at the bottom in the
+             foreground and recedes in genuine depth: continuously smaller,
+             slower, both edges converging on ONE vanishing point.
+          Geometry: the vanishing point of a 45deg plane sits d·cot(45deg) = d
+          above the perspective origin. With perspective 37vh and the origin at
+          75% height that is 38% of the viewport height on EVERY device — so
+          the convergence point does not drift between desktop/mobile/landscape.
+          The plane also clips its content (`overflow-hidden`) in LOCAL space:
+          nothing below the near edge — where the projection would swell towards
+          the camera plane — is ever painted, so a line appears at the bottom edge
+          at exactly scale 1 and nothing behind the camera is rasterised. */}
       {phase === 2 && (
-        <div className="absolute inset-0 overflow-hidden [perspective:300px] [perspective-origin:50%_38%]">
-          <div className="animate-crawl absolute inset-x-0 [transform:rotateX(45deg)] [transform-origin:50%_100%] will-change-transform">
-            <div className="mx-auto w-[92%] max-w-2xl text-center font-display text-[1.3rem] font-semibold leading-relaxed text-[#ffd9a0] [text-align-last:center] sm:text-2xl">
-              {intro.paragraphs.map((p, i) => (
-                <p key={i} className="mb-10">
-                  {p}
-                </p>
-              ))}
+        <div className="intro-crawl-mask absolute inset-0 overflow-hidden [perspective:37vh] [perspective-origin:50%_75%]">
+          <div className="absolute inset-0 overflow-hidden [transform:rotateX(45deg)] [transform-origin:50%_100%]">
+            <div className="animate-crawl absolute inset-x-0 top-full will-change-transform">
+              <div className="mx-auto w-[88%] max-w-4xl text-left font-display text-2xl font-semibold leading-relaxed text-[#ffd9a0] sm:text-justify sm:text-3xl lg:text-4xl">
+                {intro.paragraphs.map((p, i) => (
+                  <p key={i} data-crawl={`p${i + 1}`} className="mb-10">
+                    {p}
+                  </p>
+                ))}
+              </div>
             </div>
           </div>
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-[40%] bg-gradient-to-t from-[#04060d] via-[#04060d]/75 to-transparent"
-          />
         </div>
       )}
 

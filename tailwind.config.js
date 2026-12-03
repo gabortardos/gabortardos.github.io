@@ -21,13 +21,20 @@ export default {
           '0%': { transform: 'translateX(0)' },
           '100%': { transform: 'translateX(-50%)' },
         },
-        // the classic technique: `top` travels 100% → -170% on an absolutely
-        // positioned plane that is rotateX(45°)-tilted inside a perspective
-        // viewport (vanishing point at 38% height), so distant lines shrink
-        // hard into the upper third — the film's "recede to the back and up"
+        // P4.4.2 — genuine depth travel. The perspective viewport and the
+        // rotateX(45deg) plane are STATIONARY; only the INNER track animates,
+        // translateY in the plane's LOCAL axis: it starts below the near edge
+        // and travels 185% of its own height up the plane (enough for the last
+        // line to pass the fade line well before 44s on every viewport; the
+        // per-viewport measurements live in design/verify-crawl.mjs). Because the
+        // translation composes inside the tilt, every line recedes in z while
+        // it rises — continuously shrinking, decelerating and converging on one
+        // vanishing point, like the film. (The former `top: 100% → -170%` slide
+        // moved the tilted block in screen space only — each line kept its
+        // projected width; flagged by an independent review of b30d71c.)
         crawl: {
-          '0%': { top: '100%' },
-          '100%': { top: '-170%' },
+          '0%': { transform: 'translateY(0)' },
+          '100%': { transform: 'translateY(-185%)' },
         },
         'twinkle-a': {
           '0%, 100%': { opacity: '0.55' },

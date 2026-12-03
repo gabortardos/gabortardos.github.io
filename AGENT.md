@@ -333,10 +333,18 @@ creator, multiple AI collaborators. Use tastefully if the owner likes it.
   already proven by `satisfies`) before touching optional nested fields
   like `detail`. No `node:*` imports in tests — no @types/node in this
   browser-only tsconfig.
-- **Ops:** this session headless Chrome (`--headless=new`, any budget or
-  `--timeout`, dev AND `vite preview`) executed no JS at all — shell dump
-  only. Treat headless DOM probes as unavailable until re-tested; the gate
-  is tsc/vitest/build + dist-bundle greps + live byte checks.
+- **Ops (corrected 2026-12-03 — the Oct-08 finding was method-bound, not a
+  headless limitation):** headless Chrome DOES run JS, rAF and CSS animations
+  when driven over CDP. Recipe: `npm install --no-save puppeteer-core` (no
+  package.json change) + the system Chrome binary
+  (`/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`) against
+  `npx vite preview --port 4173 --strictPort` of a built `dist`; reference
+  harness `design/verify-crawl.mjs` (gitignored) — real-time sampling of
+  `getBoundingClientRect`, screenshots, keyboard + media emulation, per
+  viewport. What starves rAF is the shell `--dump-dom` /
+  `--virtual-time-budget` route used on Oct-08 (shell dump only). The gate is
+  still tsc/vitest/build + dist-bundle greps + live byte checks; browser
+  geometry runs are the proof layer on top for visual-defect work.
 
 ### v4 P3 shipped (2026-10-08)
 - **Fly-to (P3.1):** VariantFour owns an eased programmatic scroll tween
@@ -426,10 +434,20 @@ creator, multiple AI collaborators. Use tastefully if the owner likes it.
   old 2.4s Ignition overlay (deleted). Content = the owner's manifesto ("AI is my
   passion, not my profession…"). Phases: blue line → title card (outlined-gold
   wordmark, Episode IV kicker) → 22s crawl → fade to the live sky → existing hero.
-- **Crawl technique:** pure CSS 3D — `[perspective:400px]` viewport + rotateX(22°)
-  plane (`[transform-origin:50%_100%]`) + `crawl` keyframes animating `top: 100% →
-  −170%` (22s linear, tailwind.config). Starfield = `.intro-stars-a/b` dot layers
-  (index.css) + `twinkle-a/b` keyframes. No library, no new deps.
+- **Crawl technique (P4.4.2, 2026-12-03 — genuine depth travel):** pure CSS 3D in
+  three layers — viewport `[perspective:37vh] [perspective-origin:50%_75%]`, masked
+  by `.intro-crawl-mask` (fully visible up to 25% of the height, gone from 36%) →
+  STATIONARY `rotateX(45deg)` plane about its bottom edge, `overflow-hidden` so a
+  line enters at the bottom edge at scale 1 and nothing near/behind the camera is
+  painted → inner track, the ONLY moving part: `crawl` keyframes `translateY(0 →
+  −185%)` along the plane's LOCAL axis (44s linear, tailwind.config). The
+  translation composes inside the tilt, so every line recedes in z while it rises
+  — shrinking, decelerating and converging on ONE vanishing point that sits
+  d·cot(45°) = 37vh above the origin = 38% viewport height on every device.
+  (P4.4/P4.4.1 animated `top` on the tilted block: a screen-space slide with
+  constant line width — flagged by an independent review of `b30d71c`.)
+  Starfield = `.intro-stars-a/b` dot layers (index.css) + `twinkle-a/b`
+  keyframes. No library, no new deps.
 - **Replay/skip/reduced-motion:** once per browser session (sessionStorage
   `gtrd-intro-v1`, read once at mount — replaying belongs to a reload); skip via
   click/tap anywhere, Esc/Enter/Space, or the "skip intro" chip; reduced motion
@@ -450,6 +468,20 @@ creator, multiple AI collaborators. Use tastefully if the owner likes it.
   phase-2 classes; speed = the `crawl` animation in tailwind.config + `CRAWL_MS`
   (keep the two in sync). Retune by eye on request — likely next stops if 44s
   feels too slow: 30–35s.
+- **P4.4.2 depth-travel fix (2026-12-03):** architecture in the technique bullet
+  above. Owner knobs: tilt / perspective / origin = the phase-2 classes in
+  IntroCrawl; travel = `translateY(-185%)` in tailwind.config (sized so the last
+  paragraph clears the fade line before 44s on every viewport — change it only
+  with a re-run of the browser harness); fade band = `.intro-crawl-mask` in
+  index.css; width/type = the track's inner column (`w-[88%] max-w-4xl`,
+  24/30/36px, justified from `sm:`). Proof harness: `design/verify-crawl.mjs`
+  (puppeteer-core over CDP, gitignored) — 25/25 across 1440×900 / 390×844 /
+  844×390 (same-line width strictly decreasing, decelerating rise, converging
+  edges, end-state, skip/replay/reduced-motion); rerun it after ANY crawl
+  geometry change — a green build proves nothing here. KNOWN TRADE-OFF (owner
+  decision pending, deliberately unchanged): the fixed 44s makes mobile (~43
+  lines, ≈1 line/s) read far faster than desktop (~18 lines, ≈10 s per line) —
+  candidates: longer `CRAWL_MS` on small screens, or shorter mobile copy.
 
 ## Resume protocol for a new agent session
 
